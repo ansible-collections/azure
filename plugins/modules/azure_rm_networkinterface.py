@@ -184,6 +184,7 @@ options:
             - When a default security group is created for a Linux host a rule will be added allowing inbound TCP
               connections to the default SSH port C(22), and for a Windows host rules will be added allowing inbound
               access to RDP ports C(3389) and C(5986). Override the default ports by providing a list of open ports.
+            - Set to an empty list to create the security group without any rules.
         type: list
         elements: str
     enable_ip_forwarding:
