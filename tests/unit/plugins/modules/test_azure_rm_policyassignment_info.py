@@ -79,7 +79,8 @@ def test_policy_assignment_info_get_at_resource_group_scope():
 def test_policy_assignment_info_list_for_resource_group():
     obj, client = module()
     result = obj.exec_module(name=None, resource_group='analytics', scope=None)
-    client.policy_assignments.list_for_resource_group.assert_called_once_with(resource_group_name='analytics')
+    client.policy_assignments.list_for_resource_group.assert_called_once_with(
+        resource_group_name='analytics', filter='atScope()')
     client.policy_assignments.list.assert_not_called()
     assert len(result['policy_assignments']) == 1
 
@@ -107,3 +108,11 @@ def test_policy_assignment_info_lists_for_management_group():
         management_group_id='landing-zones', filter='atScope()')
     client.policy_assignments.list.assert_not_called()
     assert len(result['policy_assignments']) == 1
+
+
+def test_policy_assignment_info_parses_management_group_scope_leniently():
+    obj, client = module()
+    obj.exec_module(name=None, resource_group=None,
+                    scope='/providers/microsoft.management/managementgroups/landing-zones/')
+    client.policy_assignments.list_for_management_group.assert_called_once_with(
+        management_group_id='landing-zones', filter='atScope()')

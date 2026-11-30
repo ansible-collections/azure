@@ -38,9 +38,9 @@ options:
         description:
             - The enforcement mode of the policy assignment.
             - C(DoNotEnforce) records non-compliant resources but does not enforce the policy effect.
+            - Omit to keep the current enforcement mode; the service defaults a new assignment to C(Default).
         type: str
         choices: [Default, DoNotEnforce]
-        default: Default
     parameters:
         description:
             - Values for the parameters defined by the policy definition, as a dict of parameter
@@ -130,6 +130,7 @@ try:
 except ImportError:
     pass
 
+from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import normalize_location_name
 from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common_ext import AzureRMModuleBaseExt
 
 
@@ -140,7 +141,7 @@ class AzureRMPolicyAssignment(AzureRMModuleBaseExt):
             policy_definition_id=dict(type='str'),
             display_name=dict(type='str'),
             description=dict(type='str'),
-            enforcement_mode=dict(type='str', choices=['Default', 'DoNotEnforce'], default='Default'),
+            enforcement_mode=dict(type='str', choices=['Default', 'DoNotEnforce']),
             parameters=dict(type='dict'),
             identity=dict(type='dict', options=self.managed_identity_single_spec),
             location=dict(type='str'),
@@ -246,21 +247,25 @@ class AzureRMPolicyAssignment(AzureRMModuleBaseExt):
 
         The task is authoritative for the fields it sets; every field it
         omits and every field this module does not manage (metadata,
-        non-compliance messages, resource selectors, overrides) is carried
-        forward from the existing assignment so the full-replace update
-        does not reset it.
+        non-compliance messages, resource selectors, overrides,
+        definition version) is carried forward from the existing
+        assignment so the full-replace update does not reset it.
         """
         resource = models.PolicyAssignment(
             policy_definition_id=self.policy_definition_id,
             display_name=self.display_name or self.name,
-            description=self.description,
-            enforcement_mode=self.enforcement_mode,
+            description=self.description if self.description is not None
+            else (existing.description if existing is not None else None),
+            enforcement_mode=self.enforcement_mode if self.enforcement_mode is not None
+            else (existing.enforcement_mode if existing is not None else None),
+            # An empty dict clears the parameters; None carries them over.
             parameters={name: models.ParameterValuesValue.from_dict(value)
-                        for name, value in self.parameters.items()} if self.parameters
+                        for name, value in self.parameters.items()} if self.parameters is not None
             else (existing.parameters if existing is not None else None),
             identity=identity if identity is not None
             else (existing.identity if existing is not None else None),
-            location=self.location or (existing.location if existing is not None else None),
+            location=self.location if self.location is not None
+            else (existing.location if existing is not None else None),
             not_scopes=self.not_scopes if self.not_scopes is not None
             else (existing.not_scopes if existing is not None else None),
         )
@@ -269,6 +274,7 @@ class AzureRMPolicyAssignment(AzureRMModuleBaseExt):
             resource.non_compliance_messages = existing.non_compliance_messages
             resource.resource_selectors = existing.resource_selectors
             resource.overrides = existing.overrides
+            resource.definition_version = existing.definition_version
         return resource
 
     def _comparable(self, assignment):
@@ -280,7 +286,7 @@ class AzureRMPolicyAssignment(AzureRMModuleBaseExt):
             enforcement_mode=assignment.enforcement_mode or 'Default',
             parameters={name: value.as_dict()
                         for name, value in (assignment.parameters or {}).items()},
-            location=assignment.location,
+            location=normalize_location_name(assignment.location) if assignment.location else None,
             not_scopes=assignment.not_scopes or [],
         )
 

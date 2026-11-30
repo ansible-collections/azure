@@ -94,15 +94,16 @@ class AzureRMPolicyAssignmentInfo(AzureRMModuleBase):
         elif self.resource_group:
             try:
                 assignments = list(self.policy_client.policy_assignments.list_for_resource_group(
-                    resource_group_name=self.resource_group))
+                    resource_group_name=self.resource_group, filter='atScope()'))
             except Exception as exc:
                 self.fail('Error listing policy assignments in resource group {0}: {1}'.format(
                     self.resource_group, str(exc)))
         elif self.scope:
-            if self.scope.startswith('/providers/Microsoft.Management/managementGroups/'):
+            scope = self.scope.rstrip('/')
+            if scope.lower().startswith('/providers/microsoft.management/managementgroups/'):
                 try:
                     assignments = list(self.policy_client.policy_assignments.list_for_management_group(
-                        management_group_id=self.scope.rsplit('/', 1)[1], filter='atScope()'))
+                        management_group_id=scope.rsplit('/', 1)[1], filter='atScope()'))
                 except Exception as exc:
                     self.fail('Error listing policy assignments for management group {0}: {1}'.format(
                         self.scope, str(exc)))

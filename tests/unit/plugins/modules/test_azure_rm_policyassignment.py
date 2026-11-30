@@ -34,7 +34,7 @@ def params(**overrides):
     values = dict(name='audit-vm-tags',
                   policy_definition_id='/subscriptions/sub/providers/Microsoft.Authorization/policyDefinitions/audit-vm-tags',
                   display_name='Audit VM tags', description='Audits VM tags',
-                  enforcement_mode='Default', parameters=None, identity=None, location=None,
+                  enforcement_mode=None, parameters=None, identity=None, location=None,
                   not_scopes=None, resource_group=None, scope=None, state='present')
     values.update(overrides)
     return values
@@ -150,6 +150,52 @@ def test_unmanaged_fields_are_carried_forward():
     body = client.policy_assignments.create.call_args.kwargs['parameters']
     assert body.metadata == {'category': 'test'}
     assert body.non_compliance_messages == [{'message': 'missing tag'}]
+
+
+def test_definition_version_is_carried_forward():
+    existing = existing_assignment()
+    existing.definition_version = '1.0.0'
+    obj, client = module(existing)
+    obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}},
+                             enforcement_mode='DoNotEnforce'))
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.definition_version == '1.0.0'
+
+
+def test_description_and_enforcement_mode_are_carried_forward_when_omitted():
+    existing = existing_assignment()
+    existing.enforcement_mode = 'DoNotEnforce'
+    obj, client = module(existing)
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}}))
+    assert not result['changed']
+    client.policy_assignments.create.assert_not_called()
+
+
+def test_enforcement_mode_is_sent_when_set():
+    obj, client = module(existing_assignment())
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}},
+                                      enforcement_mode='DoNotEnforce'))
+    assert result['changed']
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.enforcement_mode == 'DoNotEnforce'
+
+
+def test_empty_parameters_clear_the_assignment_parameters():
+    obj, client = module(existing_assignment())
+    result = obj.exec_module(**params(parameters={}))
+    assert result['changed']
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.parameters == {}
+
+
+def test_location_is_normalized_for_comparison():
+    existing = existing_assignment()
+    existing.location = 'West US 2'
+    obj, client = module(existing)
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}},
+                                      location='westus2'))
+    assert not result['changed']
+    client.policy_assignments.create.assert_not_called()
 
 
 def test_assignment_parameter_value_change():
