@@ -32,6 +32,7 @@ def module(not_found=False):
         client.policy_assignments.get.return_value = assignment()
         client.policy_assignments.list.return_value = [assignment()]
         client.policy_assignments.list_for_resource_group.return_value = [assignment()]
+        client.policy_assignments.list_for_management_group.return_value = [assignment()]
     obj._policy_client = client
     obj.name = None
     obj.resource_group = None
@@ -63,7 +64,7 @@ def test_policy_assignment_info_missing_name_is_empty():
 def test_policy_assignment_info_list():
     obj, client = module()
     result = obj.exec_module(name=None, resource_group=None, scope=None)
-    client.policy_assignments.list.assert_called_once_with()
+    client.policy_assignments.list.assert_called_once_with(filter='atScope()')
     assert len(result['policy_assignments']) == 1
 
 
@@ -95,4 +96,14 @@ def test_policy_assignment_info_get_at_explicit_scope():
 def test_policy_assignment_info_scope_requires_name():
     obj, client = module()
     with pytest.raises(ValueError, match='name is required when scope is set'):
-        obj.exec_module(name=None, resource_group=None, scope='/providers/Microsoft.Management/managementGroups/lz')
+        obj.exec_module(name=None, resource_group=None, scope='/subscriptions/sub/resourceGroups/analytics')
+
+
+def test_policy_assignment_info_lists_for_management_group():
+    obj, client = module()
+    result = obj.exec_module(name=None, resource_group=None,
+                             scope='/providers/Microsoft.Management/managementGroups/landing-zones')
+    client.policy_assignments.list_for_management_group.assert_called_once_with(
+        management_group_id='landing-zones', filter='atScope()')
+    client.policy_assignments.list.assert_not_called()
+    assert len(result['policy_assignments']) == 1

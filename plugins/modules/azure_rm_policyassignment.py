@@ -14,7 +14,8 @@ version_added: "4.4.0"
 short_description: Manage an Azure policy assignment
 description:
     - Create, update, or delete a policy assignment at the subscription, resource group, or an explicit scope.
-    - Policy assignments are replaced wholesale on update; fields omitted from the task are removed.
+    - Fields the task does not set are carried over from the existing assignment, and the fields this module
+      does not manage (metadata, non-compliance messages, resource selectors, overrides) are preserved on update.
 options:
     name:
         description: Name of the policy assignment.
@@ -45,6 +46,31 @@ options:
             - Values for the parameters defined by the policy definition, as a dict of parameter
               names mapping to their I(value), for example C(tagName) with I(value) C(costCenter).
         type: dict
+    identity:
+        description:
+            - The managed identity of the policy assignment, required by policies with remediation
+              (modify or deployIfNotExists) effects.
+        type: dict
+        suboptions:
+            type:
+                description: Type of the managed identity.
+                type: str
+                choices: [SystemAssigned, UserAssigned, None]
+                default: None
+            user_assigned_identity:
+                description:
+                    - The resource ID of the user assigned identity to use when I(type) is C(UserAssigned).
+                type: str
+    location:
+        description:
+            - The location of the policy assignment.
+            - Only required when utilizing a managed identity.
+        type: str
+    not_scopes:
+        description: Scopes excluded from the policy assignment, for example resource groups or
+            individual resources the policy must not apply to.
+        type: list
+        elements: str
     resource_group:
         description:
             - Assign the policy at the resource group scope.
@@ -104,10 +130,10 @@ try:
 except ImportError:
     pass
 
-from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import AzureRMModuleBase
+from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common_ext import AzureRMModuleBaseExt
 
 
-class AzureRMPolicyAssignment(AzureRMModuleBase):
+class AzureRMPolicyAssignment(AzureRMModuleBaseExt):
     def __init__(self):
         self.module_arg_spec = dict(
             name=dict(type='str', required=True),
@@ -116,6 +142,9 @@ class AzureRMPolicyAssignment(AzureRMModuleBase):
             description=dict(type='str'),
             enforcement_mode=dict(type='str', choices=['Default', 'DoNotEnforce'], default='Default'),
             parameters=dict(type='dict'),
+            identity=dict(type='dict', options=self.managed_identity_single_spec),
+            location=dict(type='str'),
+            not_scopes=dict(type='list', elements='str'),
             resource_group=dict(type='str'),
             scope=dict(type='str'),
             state=dict(type='str', choices=['present', 'absent'], default='present'),
@@ -127,16 +156,27 @@ class AzureRMPolicyAssignment(AzureRMModuleBase):
         self.description = None
         self.enforcement_mode = None
         self.parameters = None
+        self.identity = None
+        self.location = None
+        self.not_scopes = None
         self.resource_group = None
         self.scope = None
         self.state = None
 
         self.results = dict(changed=False)
+        self._managed_identity = None
 
         super(AzureRMPolicyAssignment, self).__init__(
             derived_arg_spec=self.module_arg_spec, supports_check_mode=True, supports_tags=False,
             mutually_exclusive=[('resource_group', 'scope')],
             required_if=[('state', 'present', ('policy_definition_id',))])
+
+    @property
+    def managed_identity(self):
+        if not self._managed_identity:
+            self._managed_identity = {"identity": models.Identity,
+                                      "user_assigned": models.UserAssignedIdentitiesValue}
+        return self._managed_identity
 
     def exec_module(self, **kwargs):
         for key in list(self.module_arg_spec.keys()):
@@ -152,8 +192,15 @@ class AzureRMPolicyAssignment(AzureRMModuleBase):
                     self.delete_policy_assignment(scope)
             return self.results
 
-        desired = self._policy_assignment()
-        self.results['changed'] = existing is None or self._comparable(existing) != self._comparable(desired)
+        identity_changed, identity = False, None
+        if self.identity is not None:
+            old_identity = existing.identity.as_dict() if existing is not None and existing.identity else None
+            identity_changed, identity = self.update_single_managed_identity(
+                curr_identity=old_identity, new_identity=self.identity)
+
+        desired = self._policy_assignment(existing, identity)
+        self.results['changed'] = existing is None or identity_changed or \
+            self._comparable(existing) != self._comparable(desired)
 
         if not self.results['changed']:
             self.results['policy_assignment'] = self._format(existing)
@@ -194,16 +241,35 @@ class AzureRMPolicyAssignment(AzureRMModuleBase):
         except Exception as exc:
             self.fail('Error deleting policy assignment {0}: {1}'.format(self.name, str(exc)))
 
-    def _policy_assignment(self):
-        """Build the assignment payload; the task is authoritative for every field."""
-        return models.PolicyAssignment(
+    def _policy_assignment(self, existing, identity):
+        """Build the assignment payload.
+
+        The task is authoritative for the fields it sets; every field it
+        omits and every field this module does not manage (metadata,
+        non-compliance messages, resource selectors, overrides) is carried
+        forward from the existing assignment so the full-replace update
+        does not reset it.
+        """
+        resource = models.PolicyAssignment(
             policy_definition_id=self.policy_definition_id,
             display_name=self.display_name or self.name,
             description=self.description,
             enforcement_mode=self.enforcement_mode,
             parameters={name: models.ParameterValuesValue.from_dict(value)
-                        for name, value in self.parameters.items()} if self.parameters else None,
+                        for name, value in self.parameters.items()} if self.parameters
+            else (existing.parameters if existing is not None else None),
+            identity=identity if identity is not None
+            else (existing.identity if existing is not None else None),
+            location=self.location or (existing.location if existing is not None else None),
+            not_scopes=self.not_scopes if self.not_scopes is not None
+            else (existing.not_scopes if existing is not None else None),
         )
+        if existing is not None:
+            resource.metadata = existing.metadata
+            resource.non_compliance_messages = existing.non_compliance_messages
+            resource.resource_selectors = existing.resource_selectors
+            resource.overrides = existing.overrides
+        return resource
 
     def _comparable(self, assignment):
         return dict(
@@ -214,6 +280,8 @@ class AzureRMPolicyAssignment(AzureRMModuleBase):
             enforcement_mode=assignment.enforcement_mode or 'Default',
             parameters={name: value.as_dict()
                         for name, value in (assignment.parameters or {}).items()},
+            location=assignment.location,
+            not_scopes=assignment.not_scopes or [],
         )
 
     def _format(self, assignment):

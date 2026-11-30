@@ -10,9 +10,11 @@ from ansible_collections.azure.azcollection.plugins.modules.azure_rm_policyassig
 def module(existing=None, check_mode=False):
     obj = AzureRMPolicyAssignment.__new__(AzureRMPolicyAssignment)
     obj.module_arg_spec = dict.fromkeys(('name', 'policy_definition_id', 'display_name', 'description',
-                                         'enforcement_mode', 'parameters', 'resource_group', 'scope', 'state'))
+                                         'enforcement_mode', 'parameters', 'identity', 'location',
+                                         'not_scopes', 'resource_group', 'scope', 'state'))
     obj.results = dict(changed=False)
     obj.azure_auth = SimpleNamespace(subscription_id='sub')
+    obj._managed_identity = None
     client = MagicMock()
     if existing is None:
         client.policy_assignments.get.side_effect = ResourceNotFoundError('missing')
@@ -32,8 +34,8 @@ def params(**overrides):
     values = dict(name='audit-vm-tags',
                   policy_definition_id='/subscriptions/sub/providers/Microsoft.Authorization/policyDefinitions/audit-vm-tags',
                   display_name='Audit VM tags', description='Audits VM tags',
-                  enforcement_mode='Default', parameters=None,
-                  resource_group=None, scope=None, state='present')
+                  enforcement_mode='Default', parameters=None, identity=None, location=None,
+                  not_scopes=None, resource_group=None, scope=None, state='present')
     values.update(overrides)
     return values
 
@@ -93,10 +95,61 @@ def test_existing_assignment_idempotency():
     client.policy_assignments.create.assert_not_called()
 
 
-def test_service_parameter_objects_compare_idempotent():
-    obj, client = module(existing_assignment())
-    assert not obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}}))['changed']
+def test_create_with_identity_and_location():
+    obj, client = module()
+    client.policy_assignments.create.return_value = existing_assignment()
+    result = obj.exec_module(**params(identity={'type': 'SystemAssigned'}, location='westus2'))
+    assert result['changed']
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.identity.type == 'SystemAssigned'
+    assert body.location == 'westus2'
+
+
+def test_identity_is_carried_forward_when_omitted():
+    existing = existing_assignment()
+    existing.identity = models.Identity(type='SystemAssigned')
+    existing.location = 'westus2'
+    obj, client = module(existing)
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}}))
+    assert not result['changed']
     client.policy_assignments.create.assert_not_called()
+
+
+def test_identity_change_reports_changed():
+    existing = existing_assignment()
+    existing.identity = models.Identity(type='SystemAssigned')
+    obj, client = module(existing)
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}},
+                                      identity={'type': 'None'}))
+    assert result['changed']
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.identity.type == 'None'
+
+
+def test_not_scopes_are_set_and_carried_forward():
+    existing = existing_assignment()
+    existing.not_scopes = ['/subscriptions/sub/resourceGroups/exempted']
+    obj, client = module(existing)
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}}))
+    assert not result['changed']
+    obj, client = module(existing)
+    result = obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}},
+                                      not_scopes=['/subscriptions/sub/resourceGroups/other']))
+    assert result['changed']
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.not_scopes == ['/subscriptions/sub/resourceGroups/other']
+
+
+def test_unmanaged_fields_are_carried_forward():
+    existing = existing_assignment()
+    existing.metadata = {'category': 'test'}
+    existing.non_compliance_messages = [{'message': 'missing tag'}]
+    obj, client = module(existing)
+    obj.exec_module(**params(parameters={'tagName': {'value': 'costCenter'}},
+                             enforcement_mode='DoNotEnforce'))
+    body = client.policy_assignments.create.call_args.kwargs['parameters']
+    assert body.metadata == {'category': 'test'}
+    assert body.non_compliance_messages == [{'message': 'missing tag'}]
 
 
 def test_assignment_parameter_value_change():

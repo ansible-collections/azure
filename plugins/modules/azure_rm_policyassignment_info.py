@@ -25,8 +25,8 @@ options:
         type: str
     scope:
         description:
-            - The full scope ID to query assignments at, for example a management group or an individual resource.
-            - Mutually exclusive with I(resource_group); when both are omitted assignments are listed at the subscription scope.
+            - The full scope ID to query assignments at.
+            - Management group scopes can be listed without I(name); every other scope requires I(name).
         type: str
 extends_documentation_fragment:
     - azure.azcollection.azure
@@ -99,12 +99,18 @@ class AzureRMPolicyAssignmentInfo(AzureRMModuleBase):
                 self.fail('Error listing policy assignments in resource group {0}: {1}'.format(
                     self.resource_group, str(exc)))
         elif self.scope:
-            # There is no list-by-scope operation; fall back to the named lookup
-            # requirement, which every scope supports.
-            self.fail('name is required when scope is set')
+            if self.scope.startswith('/providers/Microsoft.Management/managementGroups/'):
+                try:
+                    assignments = list(self.policy_client.policy_assignments.list_for_management_group(
+                        management_group_id=self.scope.rsplit('/', 1)[1], filter='atScope()'))
+                except Exception as exc:
+                    self.fail('Error listing policy assignments for management group {0}: {1}'.format(
+                        self.scope, str(exc)))
+            else:
+                self.fail('name is required when scope is set, unless the scope is a management group')
         else:
             try:
-                assignments = list(self.policy_client.policy_assignments.list())
+                assignments = list(self.policy_client.policy_assignments.list(filter='atScope()'))
             except Exception as exc:
                 self.fail('Error listing policy assignments: {0}'.format(str(exc)))
         self.results['policy_assignments'] = [self._format(assignment) for assignment in assignments]

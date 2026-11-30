@@ -97,6 +97,48 @@
           - policy_assignment_updated is changed
           - policy_assignment_updated.policy_assignment.enforcement_mode == 'DoNotEnforce'
 
+    - name: Add a managed identity to the policy assignment
+      azure.azcollection.azure_rm_policyassignment:
+        name: "{{ policy_assignment_name }}"
+        policy_definition_id: "{{ policy_definition_id }}"
+        display_name: Audit a tag parameter
+        description: Audits resources missing the parameterized tag
+        enforcement_mode: DoNotEnforce
+        parameters:
+          tagName:
+            value: tags.costCenter
+        identity:
+          type: SystemAssigned
+        location: westus2
+      register: policy_assignment_identity
+
+    - name: Assert the managed identity was added
+      ansible.builtin.assert:
+        that:
+          - policy_assignment_identity is changed
+          - policy_assignment_identity.policy_assignment.identity.type == 'SystemAssigned'
+          - policy_assignment_identity.policy_assignment.identity.principal_id is not none
+
+    - name: Re-run the managed identity task
+      azure.azcollection.azure_rm_policyassignment:
+        name: "{{ policy_assignment_name }}"
+        policy_definition_id: "{{ policy_definition_id }}"
+        display_name: Audit a tag parameter
+        description: Audits resources missing the parameterized tag
+        enforcement_mode: DoNotEnforce
+        parameters:
+          tagName:
+            value: tags.costCenter
+        identity:
+          type: SystemAssigned
+        location: westus2
+      register: policy_assignment_identity_rerun
+
+    - name: Assert the managed identity re-run is idempotent
+      ansible.builtin.assert:
+        that:
+          - policy_assignment_identity_rerun is not changed
+
     - name: Read the policy assignment through its info module
       azure.azcollection.azure_rm_policyassignment_info:
         name: "{{ policy_assignment_name }}"
