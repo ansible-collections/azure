@@ -357,6 +357,7 @@ options:
             - List of ports to open in the security group for the VM, when a security group and network interface are created with a VM.
             - For Linux hosts, defaults to allowing inbound TCP connections to port 22.
             - For Windows hosts, defaults to opening ports 3389 and 5986.
+            - Set to an empty list to create the security group without any rules.
         type: list
         elements: str
     network_interface_names:

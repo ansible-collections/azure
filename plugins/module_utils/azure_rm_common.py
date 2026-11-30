@@ -856,7 +856,7 @@ class AzureRMModuleBase(object):
         parameters = self.network_models.NetworkSecurityGroup()
         parameters.location = location
 
-        if not open_ports:
+        if open_ports is None:
             # Open default ports based on OS type
             if os_type == 'Linux':
                 # add an inbound SSH rule
