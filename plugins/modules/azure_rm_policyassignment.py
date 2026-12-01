@@ -14,8 +14,9 @@ version_added: "4.4.0"
 short_description: Manage an Azure policy assignment
 description:
     - Create, update, or delete a policy assignment at the subscription, resource group, or an explicit scope.
-    - Fields the task does not set are carried over from the existing assignment, and the fields this module
-      does not manage (metadata, non-compliance messages, resource selectors, overrides) are preserved on update.
+    - Fields the task does not set are carried over from the existing assignment, except I(display_name),
+      which defaults to the assignment name. The fields this module does not manage (metadata, non-compliance
+      messages, resource selectors, overrides, definition version) are preserved on update.
 options:
     name:
         description: Name of the policy assignment.
