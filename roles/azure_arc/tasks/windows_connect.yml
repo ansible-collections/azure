@@ -11,6 +11,7 @@
     --tags "{{ azure_arc_processed_tags }}"
     --access-token "{{ azure_arc_access_token.access_token }}"
     --correlation-id "{{ azure_arc_correlation_id }}"
+    {{ ('--private-link-scope "' ~ azure_arc_private_link_scope ~ '"') if azure_arc_private_link_scope is defined else "" }}
     --json
   no_log: true
   # If this command is run, it will always change the connection status from unconnected to connected
