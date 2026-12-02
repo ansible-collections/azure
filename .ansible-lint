@@ -1,4 +1,22 @@
+---
+# Red Hat Ansible Collection Certification .ansible-lint file
+# Taken from:
+# https://github.com/ansible-collections/partner-certification-requirements
+profile: production
+
 exclude_paths:
-  - .github/
-  - tests/
+  - tests/integration
+  - tests/integration_common_tasks
+  - tests/output
+  - tests/sanity
+  - tests/unit
+  - tests/utils
+  - extensions/molecule
+  - changelogs
+  - docs
+  - .ansible
+  - .github
   - pr-pipelines.yml
+
+warn_list:
+  - no-log-password
