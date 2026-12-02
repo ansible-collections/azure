@@ -11,9 +11,6 @@ exclude_paths:
   - tests/sanity
   - tests/unit
   - tests/utils
-  - extensions/molecule
-  - changelogs
-  - docs
   - .ansible
   - .github
   - pr-pipelines.yml

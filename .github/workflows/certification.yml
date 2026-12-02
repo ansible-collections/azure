@@ -17,7 +17,7 @@ on:
     branches: [dev]
   workflow_dispatch:
   # schedule:
-  #   - cron: "0 6 * * *
+  #   - cron: "0 6 * * *"
 
 concurrency:
   group: cert-ver-${{ github.head_ref || github.run_id }}
