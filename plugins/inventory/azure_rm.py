@@ -47,28 +47,29 @@ DOCUMENTATION = r'''
         - Early evaluation is skipped when a filter uses lookups, C(vars) or names that are not host variables, and
           when C(cache) is enabled so that cached results keep every host.
     notes:
-        - The assigned Azure identity (managed identity, service principal, or user) must have
-          V(Microsoft.Compute/virtualMachines/*/read), V(Microsoft.Network/networkInterfaces/read), and
-          V(Microsoft.Network/publicIPAddresses/read) whenever O(include_vm_resource_groups) is set (the default is
-          V(['*'])). These cover the Microsoft.Compute V(2024-07-01) and Microsoft.Network V(2024-05-01) API
-          versions used by the plugin.
-        - Add V(Microsoft.Compute/virtualMachineScaleSets/*/read) when O(include_vmss_resource_groups) is set. The
-          wildcard covers the V(2024-07-01) top-level list, per-instance list, and V(2025-04-01)
-          Uniform-orchestration instance network interface reads.
-        - Add V(Microsoft.HybridCompute/machines/*/read) when either O(include_arc_resource_groups) or
-          O(include_hcivm_resource_groups) is set. Both options list the same Arc endpoint at API version
-          V(2024-05-20-preview).
-        - Add V(Microsoft.AzureStackHCI/*/read) when O(include_hcivm_resource_groups) is set and the target
-          resource groups contain Azure Stack HCI virtual machines. The wildcard covers
-          V(Microsoft.AzureStackHCI/virtualMachineInstances/read) and
-          V(Microsoft.AzureStackHCI/networkInterfaces/read) at API version V(2024-01-01).
-        - Subnet, network security group, and MAC address host variables are derived from the network interface
-          response and do not require separate reads on V(Microsoft.Network/networkSecurityGroups/read) or
-          V(Microsoft.Network/virtualNetworks/subnets/read).
+        - The Azure identity (managed identity, service principal, or user) used by the plugin only needs read access
+          to the resources it lists. The built-in Reader role covers all of these reads.
+        - For a least-privilege custom role, grant V(Microsoft.Compute/virtualMachines/*/read),
+          V(Microsoft.Network/networkInterfaces/read) and V(Microsoft.Network/publicIPAddresses/read) for
+          O(include_vm_resource_groups), which is enabled by default. Add
+          V(Microsoft.Compute/virtualMachineScaleSets/*/read) for O(include_vmss_resource_groups),
+          V(Microsoft.HybridCompute/machines/*/read) for O(include_arc_resource_groups) or
+          O(include_hcivm_resource_groups), and V(Microsoft.AzureStackHCI/*/read) for
+          O(include_hcivm_resource_groups). See the Azure RBAC references below for role assignment details.
         - Azure Arc machines are reported as running only when their agent status is V(Connected), so the default
           O(default_host_filters) exclude Arc machines that are disconnected, expired, or report no agent status, as
           well as Azure Stack HCI virtual machines that are not running or not successfully provisioned. Set
           O(default_host_filters) to an empty list or a custom list to include them.
+    seealso:
+        - name: Azure built-in roles
+          link: https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles
+          description: Built-in roles, such as Reader, that can be assigned to the identity used by the plugin.
+        - name: Azure custom roles
+          link: https://learn.microsoft.com/en-us/azure/role-based-access-control/custom-roles
+          description: How to create a custom role limited to the permissions the plugin needs.
+        - name: Azure permissions
+          link: https://learn.microsoft.com/en-us/azure/role-based-access-control/resource-provider-operations
+          description: Permissions available for each Azure resource provider, for use in custom roles.
 '''
 
 EXAMPLES = '''
