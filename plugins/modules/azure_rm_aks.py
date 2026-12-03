@@ -409,6 +409,22 @@ options:
                     - userDefinedRouting
                     - managedNATGateway
                     - userAssignedNATGateway
+            load_balancer_profile:
+                description:
+                    - Configuration profile for the Azure Load Balancer.
+                type: dict
+                version_added: '4.0.0'
+                suboptions:
+                    backend_pool_type:
+                        description:
+                            - Specifies how nodes are added to the Load Balancer backend pool.
+                            - C(nodeIP) uses the node IP address as the backend pool member.
+                            - C(nodeIPConfiguration) uses the node network interface IP configuration.
+                        type: str
+                        choices:
+                            - nodeIP
+                            - nodeIPConfiguration
+                        required: false
     api_server_access_profile:
         description:
             - Profile of API Access configuration.
@@ -491,6 +507,22 @@ options:
                             - Enabled or disabled the Azure Key Vault provider in the AKS cluster.
                         type: bool
                         default: true
+                    enable_secret_rotation:
+                        description:
+                            - Enable Key Vault Secret rotation.
+                        type: bool
+                        version_added: '4.0.0'
+                        required: false
+                        aliases:
+                            - enableSecretRotation
+                    rotation_poll_interval:
+                        description:
+                            - Polling interval used for rotation.
+                        type: str
+                        version_added: '4.0.0'
+                        required: false
+                        aliases:
+                            - rotationPollInterval
             monitoring:
                 description:
                     - It gives you performance visibility by collecting memory and processor metrics from controllers, nodes,
@@ -511,6 +543,15 @@ options:
                         required: true
                         aliases:
                             - logAnalyticsWorkspaceResourceID
+                    use_aad_auth:
+                        description:
+                            - Enables managed identity authentication between the cluster monitoring agent
+                              and the Log Analytics workspace.
+                        type: bool
+                        version_added: '4.0.0'
+                        required: false
+                        aliases:
+                            - useAADAuth
             virtual_node:
                 description:
                     - With virtual nodes, you have quick provisioning of pods, and only pay per second for their execution time.
@@ -657,6 +698,53 @@ options:
                     - Unmanaged
                     - SecurityPatch
                     - NodeImage
+    storage_profile:
+        description:
+            - Storage profile for the AKS cluster.
+            - Defines the CSI drivers and snapshot controller enabled on the cluster.
+        type: dict
+        version_added: '4.0.0'
+        suboptions:
+            disk_csi_driver:
+                description:
+                    - Azure Disk CSI driver configuration.
+                type: dict
+                suboptions:
+                    enabled:
+                        description:
+                            - Whether the Azure Disk CSI driver is enabled.
+                        type: bool
+                        required: false
+            file_csi_driver:
+                description:
+                    - Azure File CSI driver configuration.
+                type: dict
+                suboptions:
+                    enabled:
+                        description:
+                            - Whether the Azure File CSI driver is enabled.
+                        type: bool
+                        required: false
+            snapshot_controller:
+                description:
+                    - Snapshot controller configuration.
+                type: dict
+                suboptions:
+                    enabled:
+                        description:
+                            - Whether the snapshot controller is enabled.
+                        type: bool
+                        required: false
+            blob_csi_driver:
+                description:
+                    - Azure Blob CSI driver configuration.
+                type: dict
+                suboptions:
+                    enabled:
+                        description:
+                            - Whether the Azure Blob CSI driver is enabled.
+                        type: bool
+                        required: false
 extends_documentation_fragment:
     - azure.azcollection.azure
     - azure.azcollection.azure_tags
@@ -960,9 +1048,20 @@ from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common
 try:
     from azure.core.exceptions import ResourceNotFoundError
     from azure.core.exceptions import HttpResponseError
+    from azure.core.serialization import as_attribute_dict
 except ImportError:
     # This is handled in azure_rm_common
     pass
+
+
+def _clean(model_cls, data, keys=None):
+    '''
+    Instantiate model_cls(**data) skipping None values so server defaults are not overridden with nulls.
+    Pass keys for dicts read back from Azure: they can carry fields the SDK model does not know.
+    '''
+    if data is None:
+        return None
+    return model_cls(**dict((k, v) for k, v in data.items() if v is not None and (keys is None or k in keys)))
 
 
 def create_aks_dict(aks):
@@ -981,7 +1080,7 @@ def create_aks_dict(aks):
         tags=aks.tags,
         disable_local_accounts=aks.disable_local_accounts,
         linux_profile=create_linux_profile_dict(aks.linux_profile),
-        identity=aks.identity.as_dict() if aks.identity else {},
+        identity=as_attribute_dict(aks.identity, exclude_readonly=False) if aks.identity else {},
         service_principal_profile=create_service_principal_profile_dict(
             aks.service_principal_profile),
         provisioning_state=aks.provisioning_state,
@@ -998,8 +1097,10 @@ def create_aks_dict(aks):
         node_resource_group=aks.node_resource_group,
         auto_upgrade_profile=create_auto_upgrade_profile_dict(aks.auto_upgrade_profile),
         windows_profile=create_windows_profile_dict(aks.windows_profile),
-        pod_identity_profile=create_pod_identity_profile(aks.pod_identity_profile.as_dict()) if aks.pod_identity_profile else None,
-        security_profile=aks.security_profile.as_dict() if aks.security_profile else None,
+        pod_identity_profile=(create_pod_identity_profile(as_attribute_dict(aks.pod_identity_profile, exclude_readonly=False))
+                              if aks.pod_identity_profile else None),
+        security_profile=as_attribute_dict(aks.security_profile, exclude_readonly=False) if aks.security_profile else None,
+        storage_profile=as_attribute_dict(aks.storage_profile, exclude_readonly=False) if aks.storage_profile else None
     )
 
 
@@ -1027,26 +1128,68 @@ def create_network_profiles_dict(network):
         service_cidr=network.service_cidr,
         dns_service_ip=network.dns_service_ip,
         load_balancer_sku=network.load_balancer_sku,
-        outbound_type=network.outbound_type
+        outbound_type=network.outbound_type,
+        load_balancer_profile=(as_attribute_dict(network.load_balancer_profile, exclude_readonly=False)
+                               if network.load_balancer_profile else None)
     ) if network else dict()
 
 
 def create_aad_profiles_dict(aad):
-    return aad.as_dict() if aad else dict()
+    return as_attribute_dict(aad, exclude_readonly=False) if aad else dict()
 
 
 def create_api_server_access_profile_dict(api_server):
-    return api_server.as_dict() if api_server else dict()
+    return as_attribute_dict(api_server, exclude_readonly=False) if api_server else dict()
 
 
 def create_addon_dict(addon):
-    result = dict()
-    addon = addon or dict()
-    for key in addon.keys():
-        result[key] = addon[key].config
-        if result[key] is None:
-            result[key] = {}
-        result[key]['enabled'] = addon[key].enabled
+    '''
+    Helper method to deserialize managed cluster add-on profiles to an Ansible dict.
+    Converts Azure add-on names and configuration keys back to their Ansible
+    equivalents and restores the expected Python types for configuration values.
+
+    :param addon: Dictionary of ManagedClusterAddonProfile objects returned by Azure.
+    :return: Dictionary containing the add-on configuration in Ansible format.
+    '''
+    result = {}
+    addon = addon or {}
+    # Reverse mapping
+    reverse_addons = {
+        spec['name']: (
+            ansible_name,
+            {
+                config['azure']: {
+                    'name': ansible_key,
+                    'type': config.get('type', 'str')
+                }
+                for ansible_key, config in (spec.get('config') or {}).items()
+            }
+        )
+        for ansible_name, spec in ADDONS.items()
+    }
+
+    for azure_name, profile in addon.items():
+        if azure_name not in reverse_addons:
+            # Preserve unsupported Azure addons using their Azure name.
+            config = dict(profile.config or {})
+            config['enabled'] = profile.enabled
+            result[azure_name] = config
+            continue
+        ansible_name, reverse_config = reverse_addons[azure_name]
+        config = {}
+        for azure_key, value in (profile.config or {}).items():
+            mapping = reverse_config.get(azure_key)
+            if mapping:
+                ansible_key = mapping['name']
+                value_type = mapping['type']
+                if value_type == 'bool':
+                    value = str(value).lower() == 'true'
+            else:
+                ansible_key = azure_key
+            config[ansible_key] = value
+        config['enabled'] = profile.enabled
+        result[ansible_name] = config
+
     return result
 
 
@@ -1087,7 +1230,7 @@ def create_windows_profile_dict(windowsprofile):
         return dict(
             admin_username=windowsprofile.admin_username,
             admin_password=windowsprofile.admin_password,
-            gmsa_profile=windowsprofile.gmsa_profile.as_dict() if windowsprofile.gmsa_profile else {},
+            gmsa_profile=as_attribute_dict(windowsprofile.gmsa_profile, exclude_readonly=False) if windowsprofile.gmsa_profile else {},
         )
     else:
         return None
@@ -1138,20 +1281,61 @@ def create_addon_profiles_spec():
             enabled=dict(type='bool', default=True)
         )
         configs = values.get('config') or {}
-        for item in configs.keys():
-            addon_spec[item] = dict(type='str', aliases=[configs[item]], required=True)
-        if key == 'azure_keyvault_secrets_provider':
-            spec[key] = dict(type='dict', no_log=True, options=addon_spec, aliases=[values['name']])
-        else:
-            spec[key] = dict(type='dict', options=addon_spec, aliases=[values['name']])
+        for name, info in configs.items():
+            addon_spec[name] = dict(
+                type=info.get('type', 'str'),
+                aliases=[info['azure']],
+                required=info.get('required', False),
+                no_log=info.get('no_log', False)
+            )
+        spec[key] = dict(type='dict', options=addon_spec, aliases=[values['name']], no_log=False)
     return spec
 
 
 ADDONS = {
-    'http_application_routing': dict(name='httpApplicationRouting'),
-    'monitoring': dict(name='omsagent', config={'log_analytics_workspace_resource_id': 'logAnalyticsWorkspaceResourceID'}),
-    'virtual_node': dict(name='aciConnector', config={'subnet_resource_id': 'SubnetName'}),
-    'azure_keyvault_secrets_provider': dict(name='azureKeyvaultSecretsProvider')
+    'http_application_routing': dict(
+        name='httpApplicationRouting'
+    ),
+    'monitoring': dict(
+        name='omsagent',
+        config={
+            'log_analytics_workspace_resource_id': dict(
+                azure='logAnalyticsWorkspaceResourceID',
+                type='str',
+                required=True
+            ),
+            'use_aad_auth': dict(
+                azure='useAADAuth',
+                type='bool',
+                required=False
+            )
+        }
+    ),
+    'virtual_node': dict(
+        name='aciConnector',
+        config={
+            'subnet_resource_id': dict(
+                azure='SubnetName',
+                type='str',
+                required=True
+            )
+        }
+    ),
+    'azure_keyvault_secrets_provider': dict(
+        name='azureKeyvaultSecretsProvider',
+        config={
+            'enable_secret_rotation': dict(
+                azure='enableSecretRotation',
+                type='bool',
+                required=False
+            ),
+            'rotation_poll_interval': dict(
+                azure='rotationPollInterval',
+                type='str',
+                required=False
+            )
+        }
+    )
 }
 
 
@@ -1210,7 +1394,16 @@ network_profile_spec = dict(
     service_cidr=dict(type='str'),
     dns_service_ip=dict(type='str'),
     load_balancer_sku=dict(type='str', choices=['standard', 'basic']),
-    outbound_type=dict(type='str', default='loadBalancer', choices=['userDefinedRouting', 'loadBalancer', 'userAssignedNATGateway', 'managedNATGateway'])
+    outbound_type=dict(type='str', default='loadBalancer', choices=['userDefinedRouting', 'loadBalancer', 'userAssignedNATGateway', 'managedNATGateway']),
+    load_balancer_profile=dict(
+        type='dict',
+        options=dict(
+            backend_pool_type=dict(
+                type='str',
+                choices=['nodeIP', 'nodeIPConfiguration']
+            )
+        )
+    ),
 )
 
 
@@ -1249,6 +1442,10 @@ windows_profile_spec = dict(
         )
     )
 )
+
+
+LOAD_BALANCER_PROFILE_KEYS = ('managed_outbound_i_ps', 'outbound_ip_prefixes', 'outbound_i_ps', 'allocated_outbound_ports',
+                              'idle_timeout_in_minutes', 'enable_multiple_standard_load_balancers', 'backend_pool_type')
 
 
 class dotdict(dict):
@@ -1416,6 +1613,35 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                     ),
                 )
             ),
+            storage_profile=dict(
+                type='dict',
+                options=dict(
+                    disk_csi_driver=dict(
+                        type='dict',
+                        options=dict(
+                            enabled=dict(type='bool', required=False),
+                        )
+                    ),
+                    file_csi_driver=dict(
+                        type='dict',
+                        options=dict(
+                            enabled=dict(type='bool', required=False),
+                        )
+                    ),
+                    snapshot_controller=dict(
+                        type='dict',
+                        options=dict(
+                            enabled=dict(type='bool', required=False),
+                        )
+                    ),
+                    blob_csi_driver=dict(
+                        type='dict',
+                        options=dict(
+                            enabled=dict(type='bool', required=False),
+                        )
+                    ),
+                )
+            ),
         )
 
         self.resource_group = None
@@ -1572,7 +1798,19 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                     if self.network_profile:
                         for key in self.network_profile.keys():
                             original = response['network_profile'].get(key) or ''
-                            if self.network_profile[key] and self.network_profile[key].lower() != original.lower():
+                            requested = self.network_profile.get(key) or ''
+
+                            if not requested:
+                                continue
+
+                            if isinstance(requested, dict):
+                                if not isinstance(original, dict):
+                                    to_be_updated = True
+                                elif not self.default_compare({}, requested, original, '', dict(compare=[])):
+                                    to_be_updated = True
+                                else:
+                                    self.network_profile[key] = original
+                            elif requested.lower() != original.lower():
                                 to_be_updated = True
 
                     def compare_addon(origin, patch, config):
@@ -1584,14 +1822,15 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                             return False
                         config = config or dict()
                         for key in config.keys():
-                            if origin.get(config[key]) != patch.get(key):
-                                return False
+                            # if not set in requested model, ignore and keep origin
+                            if patch.get(key) is not None:
+                                if origin.get(key) != patch.get(key):
+                                    return False
                         return True
 
                     if self.addon:
                         for key in ADDONS.keys():
-                            addon_name = ADDONS[key]['name']
-                            if not compare_addon(response['addon'].get(addon_name), self.addon.get(key), ADDONS[key].get('config')):
+                            if not compare_addon(response['addon'].get(key), self.addon.get(key), ADDONS[key].get('config')):
                                 to_be_updated = True
 
                     if self.windows_profile:
@@ -1629,7 +1868,6 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                                 os_disk_size_gb = profile_self.get('os_disk_size_gb') or profile_result['os_disk_size_gb']
                                 vnet_subnet_id = profile_self.get('vnet_subnet_id', profile_result['vnet_subnet_id'])
                                 count = profile_self['count']
-                                orchestrator_version = profile_self['orchestrator_version']
                                 vm_size = profile_self['vm_size']
                                 availability_zones = profile_self['availability_zones']
                                 enable_auto_scaling = profile_self['enable_auto_scaling']
@@ -1716,6 +1954,11 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                         to_be_updated = True
                         # self.module.warn("windows_profile.admin_username cannot be updated")
 
+                    if not self.default_compare({}, self.storage_profile, response['storage_profile'], '', dict(compare=[])):
+                        to_be_updated = True
+                    else:
+                        self.storage_profile = response['storage_profile']
+
             if update_agentpool:
                 self.log("Need to update agentpool")
                 if not self.check_mode:
@@ -1792,11 +2035,7 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
             windows_profile = None
 
         if self.pod_identity_profile:
-            pod_identity_profile = self.managedcluster_models.ManagedClusterPodIdentityProfile(
-                enabled=self.pod_identity_profile.get('enabled'),
-                allow_network_plugin_kubenet=self.pod_identity_profile.get('allow_network_plugin_kubenet'),
-                user_assigned_identities=self.pod_identity_profile.get('user_assigned_identities')
-            )
+            pod_identity_profile = self.create_pod_identity_profile_instance(self.pod_identity_profile)
         else:
             pod_identity_profile = None
 
@@ -1809,7 +2048,7 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
             auto_upgrade_profile = None
 
         if self.security_profile is not None:
-            security_profile = self.managedcluster_models.ManagedClusterSecurityProfile(**self.security_profile)
+            security_profile = self.create_security_profile_instance(self.security_profile)
         else:
             security_profile = None
 
@@ -1861,6 +2100,7 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
             auto_upgrade_profile=auto_upgrade_profile,
             disable_local_accounts=self.disable_local_accounts,
             security_profile=security_profile,
+            storage_profile=self.create_cluster_storage_profile_instance(self.storage_profile),
         )
 
         # self.log("service_principal_profile : {0}".format(parameters.service_principal_profile))
@@ -1880,18 +2120,19 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
 
     def update_aks_tags(self):
         try:
-            poller = self.managedcluster_client.managed_clusters.begin_update_tags(self.resource_group, self.name, self.tags)
+            poller = self.managedcluster_client.managed_clusters.begin_update_tags(
+                self.resource_group, self.name, self.managedcluster_models.TagsObject(tags=self.tags))
             response = self.get_poller_result(poller)
             return response.tags
         except Exception as exc:
-            self.fail("Error attempting to update AKS tags: {0}".format(exc.message))
+            self.fail("Error attempting to update AKS tags: {0}".format(str(exc)))
 
     def create_update_agentpool(self, to_update_name_list):
         response_all = []
         for profile in self.agent_pool_profiles:
             if (profile['name'] in to_update_name_list):
                 self.log("Creating / Updating the AKS agentpool {0}".format(profile['name']))
-                parameters = self.managedcluster_models.AgentPool(
+                parameters = _clean(self.managedcluster_models.AgentPool, dict(
                     count=profile["count"],
                     vm_size=profile["vm_size"],
                     os_disk_size_gb=profile["os_disk_size_gb"],
@@ -1904,17 +2145,17 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                     orchestrator_version=profile["orchestrator_version"],
                     max_pods=profile["max_pods"],
                     enable_auto_scaling=profile["enable_auto_scaling"],
-                    agent_pool_type=profile["type"],
+                    os_type=profile.get("os_type"),
                     mode=profile["mode"],
                     tags=profile['tags'],
-                    security_profile=profile['security_profile']
-                )
+                    security_profile=_clean(self.managedcluster_models.AgentPoolSecurityProfile, profile['security_profile'])
+                ))
                 try:
                     poller = self.managedcluster_client.agent_pools.begin_create_or_update(self.resource_group, self.name, profile["name"], parameters)
                     response = self.get_poller_result(poller)
                     response_all.append(response)
                 except Exception as exc:
-                    self.fail("Error attempting to update AKS agentpool: {0}".format(exc.message))
+                    self.fail("Error attempting to update AKS agentpool: {0}".format(str(exc)))
         return create_agent_pool_profiles_dict(response_all)
 
     def delete_agentpool(self, to_delete_name_list):
@@ -1924,7 +2165,7 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                 poller = self.managedcluster_client.agent_pools.begin_delete(self.resource_group, self.name, name)
                 self.get_poller_result(poller)
             except Exception as exc:
-                self.fail("Error attempting to update AKS agentpool: {0}".format(exc.message))
+                self.fail("Error attempting to update AKS agentpool: {0}".format(str(exc)))
 
     def delete_aks(self):
         '''
@@ -1962,13 +2203,15 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
     def get_all_versions(self):
         try:
             result = dict()
-            response = self.containerservice_client.container_services.list_orchestrators(self.location, resource_type='managedClusters')
-            orchestrators = response.orchestrators
-            for item in orchestrators:
-                result[item.orchestrator_version] = [x.orchestrator_version for x in item.upgrades] if item.upgrades else []
+            response = self.managedcluster_client.managed_clusters.list_kubernetes_versions(self.location)
+            for minor in response.values_property or []:
+                if 'KubernetesOfficial' not in ((minor.capabilities and minor.capabilities.support_plan) or []):
+                    continue
+                for patch, patch_version in (minor.patch_versions or {}).items():
+                    result[patch] = list(patch_version.upgrades or [])
             return result
         except Exception as exc:
-            self.fail('Error when getting AKS supported kubernetes version list for location {0} - {1}'.format(self.location, exc.message or str(exc)))
+            self.fail('Error when getting AKS supported kubernetes version list for location {0} - {1}'.format(self.location, str(exc)))
 
     def get_aks_kubeconfig(self):
         '''
@@ -1989,7 +2232,11 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
         :param: agentpoolprofile: dict with the parameters to setup the ManagedClusterAgentPoolProfile
         :return: ManagedClusterAgentPoolProfile
         '''
-        return self.managedcluster_models.ManagedClusterAgentPoolProfile(**agentpoolprofile)
+        profile = dict((k, v) for k, v in agentpoolprofile.items() if k not in ('dns_prefix', 'ports', 'storage_profiles'))
+        if profile.get('availability_zones') is not None:
+            profile['availability_zones'] = [str(zone) for zone in profile['availability_zones']]
+        profile['security_profile'] = _clean(self.managedcluster_models.AgentPoolSecurityProfile, profile.get('security_profile'))
+        return _clean(self.managedcluster_models.ManagedClusterAgentPoolProfile, profile)
 
     def create_service_principal_profile_instance(self, spnprofile):
         '''
@@ -2022,7 +2269,8 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
         '''
         gmsa_profile = None
         if windowsprofile.get('gmsa_profile'):
-            gmsa_profile = self.managedcluster_models.WindowsGmsaProfile(**windowsprofile.get('gmsa_profile'))
+            gmsa_profile = _clean(self.managedcluster_models.WindowsGmsaProfile, windowsprofile.get('gmsa_profile'),
+                                  windows_profile_spec['gmsa_profile']['options'])
 
         return self.managedcluster_models.ManagedClusterWindowsProfile(
             admin_username=windowsprofile['admin_username'],
@@ -2031,13 +2279,86 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
         )
 
     def create_network_profile_instance(self, network):
-        return self.managedcluster_models.ContainerServiceNetworkProfile(**network) if network else None
+        if not network:
+            return None
+        models = self.managedcluster_models
+        data = dict(network)
+        lb = data.get('load_balancer_profile')
+        if lb:
+            lb = dict(lb)
+            lb['managed_outbound_i_ps'] = _clean(models.ManagedClusterLoadBalancerProfileManagedOutboundIPs,
+                                                 lb.get('managed_outbound_i_ps'), ('count', 'count_ipv6'))
+            prefixes = lb.get('outbound_ip_prefixes')
+            if prefixes is not None:
+                lb['outbound_ip_prefixes'] = models.ManagedClusterLoadBalancerProfileOutboundIPPrefixes(
+                    public_ip_prefixes=[_clean(models.ResourceReference, r, ('id',)) for r in prefixes.get('public_ip_prefixes') or []])
+            ips = lb.get('outbound_i_ps')
+            if ips is not None:
+                lb['outbound_i_ps'] = models.ManagedClusterLoadBalancerProfileOutboundIPs(
+                    public_i_ps=[_clean(models.ResourceReference, r, ('id',)) for r in ips.get('public_i_ps') or []])
+            data['load_balancer_profile'] = _clean(models.ManagedClusterLoadBalancerProfile, lb, LOAD_BALANCER_PROFILE_KEYS)
+        return _clean(models.ContainerServiceNetworkProfile, data)
 
     def create_api_server_access_profile_instance(self, server_access):
-        return self.managedcluster_models.ManagedClusterAPIServerAccessProfile(**server_access) if server_access else None
+        return _clean(self.managedcluster_models.ManagedClusterAPIServerAccessProfile, server_access) if server_access else None
 
     def create_aad_profile_instance(self, aad):
-        return self.managedcluster_models.ManagedClusterAADProfile(**aad) if aad else None
+        keys = ['admin_group_object_i_ds' if key == 'admin_group_object_ids' else key for key in aad_profile_spec]
+        return _clean(self.managedcluster_models.ManagedClusterAADProfile, aad, keys) if aad else None
+
+    def create_cluster_storage_profile_instance(self, storage):
+        if not storage:
+            return None
+        models = self.managedcluster_models
+        drivers = dict(disk_csi_driver=models.ManagedClusterStorageProfileDiskCSIDriver,
+                       file_csi_driver=models.ManagedClusterStorageProfileFileCSIDriver,
+                       snapshot_controller=models.ManagedClusterStorageProfileSnapshotController,
+                       blob_csi_driver=models.ManagedClusterStorageProfileBlobCSIDriver)
+        return _clean(models.ManagedClusterStorageProfile,
+                      dict((key, _clean(cls, dict(enabled=storage[key].get('enabled'))) if storage.get(key) else None)
+                           for key, cls in drivers.items()))
+
+    def create_security_profile_instance(self, security):
+        models = self.managedcluster_models
+        defender = security.get('defender')
+        if defender:
+            monitoring = defender.get('security_monitoring')
+            defender = models.ManagedClusterSecurityProfileDefender(
+                log_analytics_workspace_resource_id=defender.get('log_analytics_workspace_resource_id'),
+                security_monitoring=(models.ManagedClusterSecurityProfileDefenderSecurityMonitoring(enabled=monitoring.get('enabled'))
+                                     if monitoring else None))
+        kms = security.get('azure_key_vault_kms')
+        workload_identity = security.get('workload_identity')
+        image_cleaner = security.get('image_cleaner')
+        return _clean(models.ManagedClusterSecurityProfile, dict(
+            defender=defender,
+            azure_key_vault_kms=_clean(models.AzureKeyVaultKms, dict(
+                enabled=kms.get('enabled'), key_id=kms.get('key_id'),
+                key_vault_network_access=kms.get('key_vault_network_access'),
+                key_vault_resource_id=kms.get('key_vault_resource_id'))) if kms else None,
+            workload_identity=(models.ManagedClusterSecurityProfileWorkloadIdentity(enabled=workload_identity.get('enabled'))
+                               if workload_identity else None),
+            image_cleaner=_clean(models.ManagedClusterSecurityProfileImageCleaner, dict(
+                enabled=image_cleaner.get('enabled'), interval_hours=image_cleaner.get('interval_hours'))) if image_cleaner else None,
+        ))
+
+    def create_pod_identity_profile_instance(self, pod_identity):
+        models = self.managedcluster_models
+        identities = pod_identity.get('user_assigned_identities')
+        if identities is not None:
+            identities = [models.ManagedClusterPodIdentity(
+                name=item['name'],
+                namespace=item['namespace'],
+                binding_selector=item.get('binding_selector'),
+                identity=_clean(models.UserAssignedIdentity, dict(
+                    resource_id=(item.get('identity') or {}).get('resource_id'),
+                    client_id=(item.get('identity') or {}).get('client_id'),
+                    object_id=(item.get('identity') or {}).get('object_id'))),
+            ) for item in identities]
+        return _clean(models.ManagedClusterPodIdentityProfile, dict(
+            enabled=pod_identity.get('enabled'),
+            allow_network_plugin_kubenet=pod_identity.get('allow_network_plugin_kubenet'),
+            user_assigned_identities=identities))
 
     def create_addon_profile_instance(self, addon):
         result = dict()
@@ -2047,11 +2368,19 @@ class AzureRMManagedCluster(AzureRMModuleBaseExt):
                 self.fail('Unsupported addon {0}'.format(key))
             if addon.get(key):
                 name = ADDONS[key]['name']
-                config_spec = ADDONS[key].get('config') or dict()
+                config_spec = ADDONS[key].get('config') or {}
                 config = addon[key]
-                for v in config_spec.keys():
-                    config[config_spec[v]] = config[v]
-                result[name] = self.managedcluster_models.ManagedClusterAddonProfile(config=config, enabled=config['enabled'])
+                addon_config = {}
+
+                for param_name, info in config_spec.items():
+                    if param_name in config:
+                        value = config[param_name]
+                        addon_config[info['azure']] = None if value is None else str(value)
+                result[name] = self.managedcluster_models.ManagedClusterAddonProfile(
+                    config=addon_config,
+                    enabled=config['enabled']
+                )
+
         return result
 
     # AKS only supports a single UserAssigned Identity

@@ -13,7 +13,6 @@
     - name: Set varialbles
       ansible.builtin.set_fact:
         rpfx: "{{ resource_group | hash('md5') | truncate(8, True, '') }}"
-        noderpfx: "{{ resource_group | hash('md5') | truncate(4, True, '') }}"
         location: westus3
 
     - name: Create User Managed Identity
@@ -41,6 +40,18 @@
     - name: Include aks tasks
       ansible.builtin.include_tasks: minimal-cluster.yml
 
+    - name: Create Log Analytics workspace
+      azure.azcollection.azure_rm_loganalyticsworkspace:
+        resource_group: "{{ resource_group }}-aks"
+        name: "{{ resource_group }}-law"
+        sku: per_gb2018
+        retention_in_days: 30
+      register: aks_log_analytics_workspace
+
+    - name: Set Log Analytic id
+      set_fact:
+        aks_log_analytics_workspace_id: "{{ aks_log_analytics_workspace.id }}"
+
     - name: Find available k8s version
       azure.azcollection.azure_rm_aksversion_info:
         location: "{{ location }}"
@@ -63,14 +74,14 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             node_labels: {"release":"stable"}
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -104,14 +115,14 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             node_labels: {"release":"stable"}
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -127,6 +138,7 @@
       azure.azcollection.azure_rm_aks:
         name: "aks{{ rpfx }}"
         resource_group: "{{ resource_group }}-aks"
+        node_resource_group: "{{ resource_group }}-aks-node"
         location: "{{ location }}"
         dns_prefix: "aks{{ rpfx }}"
         aad_profile:
@@ -142,7 +154,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
         enable_rbac: true
@@ -159,6 +171,7 @@
       azure.azcollection.azure_rm_aks:
         name: "aks{{ rpfx }}"
         resource_group: "{{ resource_group }}-aks"
+        node_resource_group: "{{ resource_group }}-aks-node"
         location: "{{ location }}"
         dns_prefix: "aks{{ rpfx }}"
         aad_profile:
@@ -174,7 +187,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
         enable_rbac: true
@@ -219,14 +232,14 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             node_labels: {"release":"stable", "environment":"dev"}
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -278,13 +291,13 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -294,6 +307,113 @@
       ansible.builtin.assert:
         that:
           - output is not changed
+
+    - name: Configure load balancer backend pool type to nodeIP
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+            max_pods: 42
+            availability_zones:
+              - 1
+        node_resource_group: "{{ resource_group }}-aks-node"
+        enable_rbac: true
+        network_profile:
+          load_balancer_sku: standard
+          load_balancer_profile:
+            backend_pool_type: nodeIP
+      register: output
+
+    - name: Assert load balancer profile is nodeIP
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.network_profile.load_balancer_profile.backend_pool_type == 'nodeIP'
+
+    - name: Configure load balancer backend pool type to nodeIP (idempotent)
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+            max_pods: 42
+            availability_zones:
+              - 1
+        node_resource_group: "{{ resource_group }}-aks-node"
+        enable_rbac: true
+        network_profile:
+          load_balancer_sku: standard
+          load_balancer_profile:
+            backend_pool_type: nodeIP
+      register: output
+
+    - name: Assert idempotent
+      ansible.builtin.assert:
+        that:
+          - output is not changed
+
+    - name: Configure load balancer backend pool type to nodeIPConfiguration
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+            max_pods: 42
+            availability_zones:
+              - 1
+        node_resource_group: "{{ resource_group }}-aks-node"
+        enable_rbac: true
+        network_profile:
+          load_balancer_sku: standard
+          load_balancer_profile:
+            backend_pool_type: nodeIPConfiguration
+      register: output
+
+    - name: Assert load balancer profile is nodeIPConfiguration
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.network_profile.load_balancer_profile.backend_pool_type == 'nodeIPConfiguration'
 
     - name: Get available version
       azure.azcollection.azure_rm_aksversion_info:
@@ -317,13 +437,13 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         addon:
           http_application_routing:
             enabled: false
@@ -340,8 +460,8 @@
         that:
           - output is changed
           - output.kubernetes_version == version1.azure_aks_versions[0]
-          - output.addon.httpApplicationRouting.enabled == False
-          - output.addon.azureKeyvaultSecretsProvider.enabled == true
+          - output.addon.http_application_routing.enabled == false
+          - output.addon.azure_keyvault_secrets_provider.enabled == true
           - output.agent_pool_profiles[0].count == 1
           - output.network_profile.network_plugin == 'azure'
 
@@ -361,13 +481,13 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         addon:
           http_application_routing:
             enabled: false
@@ -383,6 +503,169 @@
       ansible.builtin.assert:
         that:
           - output is not changed
+
+    - name: Upgrade the AKS instance with monitoring addon and key rotation interval
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ version1.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+            max_pods: 42
+            availability_zones:
+              - 1
+        node_resource_group: "{{ resource_group }}-aks-node"
+        addon:
+          http_application_routing:
+            enabled: false
+          azure_keyvault_secrets_provider:
+            rotation_poll_interval: 10m
+            enabled: true
+          monitoring:
+            log_analytics_workspace_resource_id: "{{ aks_log_analytics_workspace_id }}"
+            use_aad_auth: false
+            enabled: true
+        network_profile:
+          network_plugin: azure
+          load_balancer_sku: standard
+        enable_rbac: true
+      register: output
+
+    - name: Assert the AKS instance is upgraded with monitoring and key rotation interval
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.addon.azure_keyvault_secrets_provider.enabled == true
+          - output.addon.azure_keyvault_secrets_provider.rotation_poll_interval == '10m'
+          - output.addon.monitoring.enabled == true
+          - output.addon.monitoring.use_aad_auth == false
+          - output.addon.monitoring.log_analytics_workspace_resource_id == aks_log_analytics_workspace_id
+
+    - name: Wait for the managed monitoring extension to finish installing
+      azure.azcollection.azure_rm_resource_info:
+        url: "{{ output.id }}/providers/Microsoft.KubernetesConfiguration/extensions/aks-managed-azure-monitor-logs"
+        api_version: "2023-05-01"
+      register: monitor_extension
+      until: monitor_extension.response | length > 0 and monitor_extension.response[0].properties.provisioningState == 'Succeeded'
+      retries: 30
+      delay: 20
+
+    - name: Upgrade the AKS instance with key rotation
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ version1.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+            max_pods: 42
+            availability_zones:
+              - 1
+        node_resource_group: "{{ resource_group }}-aks-node"
+        addon:
+          http_application_routing:
+            enabled: false
+          azure_keyvault_secrets_provider:
+            enable_secret_rotation: true
+            rotation_poll_interval: 5m
+            enabled: true
+          monitoring:
+            log_analytics_workspace_resource_id: "{{ aks_log_analytics_workspace_id }}"
+            use_aad_auth: false
+            enabled: true
+        network_profile:
+          network_plugin: azure
+          load_balancer_sku: standard
+        enable_rbac: true
+      register: output
+
+    - name: Assert the AKS instance is upgraded with key rotation
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.addon.azure_keyvault_secrets_provider.enabled == true
+          - output.addon.azure_keyvault_secrets_provider.enable_secret_rotation == true
+          - output.addon.azure_keyvault_secrets_provider.rotation_poll_interval == '5m'
+          - output.addon.monitoring.enabled == true
+          - output.addon.monitoring.use_aad_auth == false
+          - output.addon.monitoring.log_analytics_workspace_resource_id == aks_log_analytics_workspace_id
+
+    - name: Upgrade the AKS instance with monitoring addon and key rotation (idempontent)
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ version1.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+            max_pods: 42
+            availability_zones:
+              - 1
+        node_resource_group: "{{ resource_group }}-aks-node"
+        addon:
+          http_application_routing:
+            enabled: false
+          azure_keyvault_secrets_provider:
+            enable_secret_rotation: true
+            rotation_poll_interval: 5m
+            enabled: true
+          monitoring:
+            log_analytics_workspace_resource_id: "{{ aks_log_analytics_workspace_id }}"
+            use_aad_auth: false
+            enabled: true
+        network_profile:
+          network_plugin: azure
+          load_balancer_sku: standard
+        enable_rbac: true
+      register: output
+
+    - name: Assert the aks idempotent with monitoring and key rotation
+      ansible.builtin.assert:
+        that:
+          - output is not changed     
+
+    - name: Wait for the managed monitoring extension to finish installing
+      azure.azcollection.azure_rm_resource_info:
+        url: "{{ output.id }}/providers/Microsoft.KubernetesConfiguration/extensions/aks-managed-azure-monitor-logs"
+        api_version: "2023-05-01"
+      register: monitor_extension
+      until: monitor_extension.response | length > 0 and monitor_extension.response[0].properties.provisioningState == 'Succeeded'
+      retries: 30
+      delay: 20
 
     - name: Upgrade the AKS instance with agent pool profiles
       azure.azcollection.azure_rm_aks:
@@ -401,7 +684,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             enable_auto_scaling: true
@@ -410,7 +693,7 @@
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -442,7 +725,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             enable_auto_scaling: true
@@ -451,7 +734,7 @@
             max_pods: 42
             availability_zones:
               - 1
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -479,7 +762,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             enable_auto_scaling: true
@@ -490,10 +773,10 @@
               - 1
           - name: default2
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: User
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -527,7 +810,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             enable_auto_scaling: true
             max_count: 6
@@ -537,10 +820,10 @@
               - 1
           - name: default2
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: User
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -568,7 +851,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
             enable_auto_scaling: true
@@ -579,10 +862,10 @@
               - 1
           - name: default2
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -616,7 +899,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             enable_auto_scaling: true
             max_count: 6
@@ -626,10 +909,10 @@
               - 1
           - name: default2
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
-        node_resource_group: "node{{ noderpfx }}"
+        node_resource_group: "{{ resource_group }}-aks-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -648,6 +931,154 @@
           - "fact.aks | length == 1"
           - fact.aks[0].kube_config == output.kube_config
 
+    - name: Update the AKS instance with blob driver storage profile 
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ version1.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+          client_secret: "{{ azure_secret }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            enable_auto_scaling: true
+            max_count: 6
+            min_count: 1
+            max_pods: 42
+            availability_zones:
+              - 1
+          - name: default2
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+        node_resource_group: "{{ resource_group }}-aks-node"
+        enable_rbac: true
+        network_profile:
+          load_balancer_sku: standard
+        storage_profile:
+          disk_csi_driver:
+            enabled: true
+          blob_csi_driver:
+            enabled: true
+      register: output
+
+    - name: Assert the AKS storage profile is active
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.provisioning_state == 'Succeeded'
+          - output.storage_profile.disk_csi_driver.enabled == true
+          - output.storage_profile.file_csi_driver.enabled == true
+          - output.storage_profile.snapshot_controller.enabled == true
+          - output.storage_profile.blob_csi_driver.enabled == true
+
+    - name: Update the AKS instance with blob driver storage profile (idempontent)
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ version1.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+          client_secret: "{{ azure_secret }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            enable_auto_scaling: true
+            max_count: 6
+            min_count: 1
+            max_pods: 42
+            availability_zones:
+              - 1
+          - name: default2
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+        node_resource_group: "{{ resource_group }}-aks-node"
+        enable_rbac: true
+        network_profile:
+          load_balancer_sku: standard
+        storage_profile:
+          disk_csi_driver:
+            enabled: true
+          blob_csi_driver:
+            enabled: true
+          file_csi_driver:
+            enabled: true
+      register: output
+
+    - name: Assert the AKS storage profile is idempontent
+      ansible.builtin.assert:
+        that:
+          - output is not changed
+
+    - name: Update the AKS instance disable blob driver
+      azure.azcollection.azure_rm_aks:
+        name: "aks{{ rpfx }}"
+        resource_group: "{{ resource_group }}-aks"
+        location: "{{ location }}"
+        dns_prefix: "aks{{ rpfx }}"
+        aad_profile:
+          managed: true
+          enable_azure_rbac: true
+        disable_local_accounts: true
+        kubernetes_version: "{{ version1.azure_aks_versions[0] }}"
+        service_principal:
+          client_id: "{{ azure_client_id }}"
+          client_secret: "{{ azure_secret }}"
+        agent_pool_profiles:
+          - name: default
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            enable_auto_scaling: true
+            max_count: 6
+            min_count: 1
+            max_pods: 42
+            availability_zones:
+              - 1
+          - name: default2
+            count: 1
+            vm_size: "{{ azure_test_vm_size }}"
+            type: VirtualMachineScaleSets
+            mode: System
+        node_resource_group: "{{ resource_group }}-aks-node"
+        enable_rbac: true
+        network_profile:
+          load_balancer_sku: standard
+        storage_profile:
+          blob_csi_driver:
+            enabled: false
+      register: output
+
+    - name: Assert the AKS storage profile is inactive for blob driver only
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.provisioning_state == 'Succeeded'
+          - output.storage_profile.disk_csi_driver.enabled == true
+          - output.storage_profile.file_csi_driver.enabled == true
+          - output.storage_profile.snapshot_controller.enabled == true
+          - output.storage_profile.blob_csi_driver.enabled == false
+
     - name: Create AKS with Spot agent pool
       azure.azcollection.azure_rm_aks:
         name: "aks{{ rpfx }}-spot"
@@ -665,18 +1096,18 @@
         agent_pool_profiles:
           - name: systempool
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
           - name: spotpool
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: User
             scale_set_priority: Spot
             scale_set_eviction_policy: Delete
             spot_max_price: -1
-        node_resource_group: "node{{ noderpfx }}-spot"
+        node_resource_group: "{{ resource_group }}-aks-spot-node"
         enable_rbac: true
         network_profile:
           load_balancer_sku: standard
@@ -692,6 +1123,7 @@
       azure.azcollection.azure_rm_aks:
         name: "aks{{ rpfx }}-spot"
         resource_group: "{{ resource_group }}-aks"
+        node_resource_group: "{{ resource_group }}-aks-spot-node"
         location: "{{ location }}"
         dns_prefix: "aks{{ rpfx }}-spot"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
@@ -702,12 +1134,12 @@
         agent_pool_profiles:
           - name: systempool
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
           - name: spotpool
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: User
             node_labels: {"environment":"test"}  # trigger update
@@ -725,6 +1157,7 @@
       azure.azcollection.azure_rm_aks:
         name: "aks{{ rpfx }}-spot"
         resource_group: "{{ resource_group }}-aks"
+        node_resource_group: "{{ resource_group }}-aks-spot-node"
         location: "{{ location }}"
         dns_prefix: "aks{{ rpfx }}-spot"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
@@ -735,12 +1168,12 @@
         agent_pool_profiles:
           - name: systempool
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: System
           - name: spotpool
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             type: VirtualMachineScaleSets
             mode: User
         network_profile:

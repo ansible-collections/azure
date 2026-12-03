@@ -163,7 +163,9 @@ AZURE_API_PROFILES = {
         'ServiceBusManagementClient': 'latest',
         'AutomationClient': 'latest',
         'IotHubClient': 'latest',
+        'RecoveryServicesClient': 'latest',
         'RecoveryServicesBackupClient': 'latest',
+        'DataProtectionMgmtClient': 'latest',
         'DataFactoryManagementClient': 'latest',
         'KeyVaultManagementClient': '2026-02-01',
         'HDInsightManagementClient': 'latest',
@@ -176,6 +178,8 @@ AZURE_API_PROFILES = {
         'HybridComputeManagementClient': 'latest',
         'CognitiveServicesManagementClient': 'latest',
         'AzureDatabricksManagementClient': 'latest',
+        'ApplicationClient': '2019-07-01',
+        'RedisEnterpriseManagementClient': 'latest',
     },
     '2019-03-01-hybrid': {
         'StorageManagementClient': '2017-10-01',
@@ -285,17 +289,21 @@ try:
     from azure.mgmt.monitor import MonitorManagementClient
     from azure.mgmt.web import WebSiteManagementClient
     from azure.mgmt.containerservice import ContainerServiceClient
+    import azure.mgmt.containerservice.models as ContainerServiceModels
+    from azure.mgmt.containerservicefleet import ContainerServiceFleetMgmtClient
     from azure.mgmt.marketplaceordering import MarketplaceOrderingAgreements
     from azure.mgmt.trafficmanager import TrafficManagerManagementClient
     from azure.storage.blob import BlobServiceClient
     from azure.storage.fileshare import ShareDirectoryClient, ShareClient, ShareFileClient
     from azure.mgmt.authorization import AuthorizationManagementClient
+    from azure.mgmt.msi import ManagedServiceIdentityClient
     from azure.mgmt.sql import SqlManagementClient
     from azure.mgmt.servicebus import ServiceBusManagementClient
     from azure.mgmt.postgresqlflexibleservers import PostgreSQLManagementClient as PostgreSQLFlexibleManagementClient
     from azure.mgmt.mysqlflexibleservers import MySQLManagementClient as MySQLFlexibleManagementClient
     from azure.mgmt.containerregistry import ContainerRegistryManagementClient
     from azure.mgmt.containerinstance import ContainerInstanceManagementClient
+    from azure.mgmt.appcontainers import ContainerAppsAPIClient
     from azure.mgmt.loganalytics import LogAnalyticsManagementClient
     import azure.mgmt.loganalytics.models as LogAnalyticsModels
     from azure.mgmt.automation import AutomationClient
@@ -303,6 +311,8 @@ try:
     from azure.mgmt.iothub import IotHubClient
     from azure.mgmt.iothub import models as IoTHubModels
     from azure.mgmt.resource.locks import ManagementLockClient
+    from azure.mgmt.resource.policy import PolicyClient
+    from azure.mgmt.recoveryservices import RecoveryServicesClient
     from azure.mgmt.recoveryservicesbackup import RecoveryServicesBackupClient
     import azure.mgmt.recoveryservicesbackup.activestamp.models as RecoveryServicesBackupModels
     from azure.mgmt.search import SearchManagementClient
@@ -321,8 +331,14 @@ try:
     from azure.mgmt.cdn import CdnManagementClient
     from azure.mgmt.hybridcompute import HybridComputeManagementClient
     from azure.mgmt.cognitiveservices import CognitiveServicesManagementClient
+    from azure.mgmt.cosmosdb import CosmosDBManagementClient
+    from azure.mgmt.synapse import SynapseManagementClient
     from azure.mgmt.databricks import AzureDatabricksManagementClient
     import azure.mgmt.databricks.models as DatabricksModels
+    from azure.mgmt.dataprotection import DataProtectionMgmtClient
+    from azure.mgmt.resource.managedapplications import ApplicationClient
+    import azure.mgmt.resource.managedapplications.models as ManagedApplicationModels
+    from azure.mgmt.redisenterprise import RedisEnterpriseManagementClient
 
 except ImportError as exc:
     AZURE_IMPORT_ERROR = traceback.format_exc()
@@ -436,6 +452,7 @@ class AzureRMModuleBase(object):
             self.fail(msg=msg, exception=AZURE_IMPORT_ERROR)
 
         self._authorization_client = None
+        self._msi_client = None
         self._network_client = None
         self._storage_client = None
         self._subscription_client = None
@@ -457,8 +474,9 @@ class AzureRMModuleBase(object):
         self._containerregistry_client = None
         self._containerregistrytoken_client = None
         self._containerinstance_client = None
-        self._containerservice_client = None
+        self._containerservicefleet_client = None
         self._managedcluster_client = None
+        self._containerapps_client = None
         self._traffic_manager_management_client = None
         self._monitor_autoscale_settings_client = None
         self._monitor_log_profiles_client = None
@@ -474,6 +492,9 @@ class AzureRMModuleBase(object):
         self._automation_client = None
         self._IoThub_client = None
         self._lock_client = None
+        self._policy_client = None
+        self._recovery_services_client = None
+        self._recovery_services_legacy_client = None
         self._recovery_services_backup_client = None
         self._search_client = None
         self._datalake_store_client = None
@@ -486,6 +507,11 @@ class AzureRMModuleBase(object):
         self._hybrid_compute_management_client = None
         self._cognitive_services_management_client = None
         self._databricks_client = None
+        self._dataprotection_client = None
+        self._cosmosdb_client = None
+        self._managedapplication_client = None
+        self._synapse_client = None
+        self._redisenterprise_client = None
 
         self.check_mode = self.module.check_mode
         self.api_profile = self.module.params.get('api_profile')
@@ -982,7 +1008,7 @@ class AzureRMModuleBase(object):
         parameters = self.network_models.NetworkSecurityGroup()
         parameters.location = location
 
-        if not open_ports:
+        if open_ports is None:
             # Open default ports based on OS type
             if os_type == 'Linux':
                 # add an inbound SSH rule
@@ -1240,6 +1266,15 @@ class AzureRMModuleBase(object):
         return AuthorizationManagementClient.models('2020-04-01-preview')
 
     @property
+    def msi_client(self):
+        self.log('Getting Managed Service Identity client...')
+        if not self._msi_client:
+            self._msi_client = self.get_mgmt_svc_client(ManagedServiceIdentityClient,
+                                                        base_url=self._cloud_environment.endpoints.resource_manager,
+                                                        api_version='2024-11-30')
+        return self._msi_client
+
+    @property
     def subscription_client(self):
         self.log('Getting subscription client...')
         if not self._subscription_client:
@@ -1414,26 +1449,25 @@ class AzureRMModuleBase(object):
         return self._web_client
 
     @property
-    def containerservice_client(self):
-        self.log('Getting container service client')
-        if not self._containerservice_client:
-            self._containerservice_client = self.get_mgmt_svc_client(ContainerServiceClient,
-                                                                     base_url=self._cloud_environment.endpoints.resource_manager,
-                                                                     api_version='2019-04-01')
-        return self._containerservice_client
+    def containerservicefleet_client(self):
+        self.log('Getting container service fleet client')
+        if not self._containerservicefleet_client:
+            self._containerservicefleet_client = self.get_mgmt_svc_client(
+                ContainerServiceFleetMgmtClient,
+                base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._containerservicefleet_client
 
     @property
     def managedcluster_models(self):
         self.log("Getting container service models")
-        return ContainerServiceClient.models('2024-08-01')
+        return ContainerServiceModels
 
     @property
     def managedcluster_client(self):
         self.log('Getting container service client')
         if not self._managedcluster_client:
             self._managedcluster_client = self.get_mgmt_svc_client(ContainerServiceClient,
-                                                                   base_url=self._cloud_environment.endpoints.resource_manager,
-                                                                   api_version='2024-08-01')
+                                                                   base_url=self._cloud_environment.endpoints.resource_manager)
         return self._managedcluster_client
 
     @property
@@ -1491,6 +1525,14 @@ class AzureRMModuleBase(object):
                                                                       api_version='2023-05-01')
 
         return self._containerinstance_client
+
+    @property
+    def containerapps_client(self):
+        self.log('Getting Container Apps client')
+        if not self._containerapps_client:
+            self._containerapps_client = self.get_mgmt_svc_client(ContainerAppsAPIClient,
+                                                                  base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._containerapps_client
 
     @property
     def marketplace_client(self):
@@ -1641,9 +1683,38 @@ class AzureRMModuleBase(object):
         return self._lock_client
 
     @property
+    def policy_client(self):
+        self.log('Getting policy client')
+        if not self._policy_client:
+            self._policy_client = self.get_mgmt_svc_client(PolicyClient,
+                                                           base_url=self._cloud_environment.endpoints.resource_manager,
+                                                           api_version=PolicyClient.DEFAULT_API_VERSION)
+        return self._policy_client
+
+    @property
     def lock_models(self):
         self.log("Getting lock models")
         return ManagementLockClient.models('2016-09-01')
+
+    @property
+    def recovery_services_client(self):
+        self.log('Getting recovery services client')
+        if not self._recovery_services_client:
+            self._recovery_services_client = self.get_mgmt_svc_client(RecoveryServicesClient,
+                                                                      base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._recovery_services_client
+
+    @property
+    def recovery_services_legacy_client(self):
+        # Vaults created or updated with this api-version keep accepting soft delete changes from
+        # azure_rm_recoveryservicesvaultconfig, newer api-versions switch the vault to the vault API.
+        # RecoveryServicesClient takes api_version through **kwargs, which get_mgmt_svc_client does not forward.
+        self.log('Getting recovery services legacy client')
+        if not self._recovery_services_legacy_client:
+            self._recovery_services_legacy_client = self.get_mgmt_svc_client(RecoveryServicesClient,
+                                                                             base_url=self._cloud_environment.endpoints.resource_manager)
+            self._recovery_services_legacy_client._config.api_version = '2020-02-02'
+        return self._recovery_services_legacy_client
 
     @property
     def recovery_services_backup_client(self):
@@ -1652,6 +1723,22 @@ class AzureRMModuleBase(object):
             self._recovery_services_backup_client = self.get_mgmt_svc_client(RecoveryServicesBackupClient,
                                                                              base_url=self._cloud_environment.endpoints.resource_manager)
         return self._recovery_services_backup_client
+
+    @property
+    def dataprotection_client(self):
+        self.log('Getting data protection client')
+        if not self._dataprotection_client:
+            self._dataprotection_client = self.get_mgmt_svc_client(DataProtectionMgmtClient,
+                                                                   base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._dataprotection_client
+
+    @property
+    def redisenterprise_client(self):
+        self.log('Getting redis enterprise client')
+        if not self._redisenterprise_client:
+            self._redisenterprise_client = self.get_mgmt_svc_client(RedisEnterpriseManagementClient,
+                                                                    base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._redisenterprise_client
 
     @property
     def recovery_services_backup_models(self):
@@ -1757,6 +1844,35 @@ class AzureRMModuleBase(object):
     def databricks_models(self):
         self.log('Getting databricks models')
         return DatabricksModels
+
+    @property
+    def cosmosdb_client(self):
+        self.log('Getting cosmosdb client...')
+        if not self._cosmosdb_client:
+            self._cosmosdb_client = self.get_mgmt_svc_client(CosmosDBManagementClient,
+                                                             base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._cosmosdb_client
+
+    @property
+    def managedapplication_client(self):
+        self.log('Getting managed application client')
+        if not self._managedapplication_client:
+            self._managedapplication_client = self.get_mgmt_svc_client(ApplicationClient,
+                                                                       base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._managedapplication_client
+
+    @property
+    def managedapplication_models(self):
+        self.log('Getting managed application models')
+        return ManagedApplicationModels
+
+    @property
+    def synapse_client(self):
+        self.log('Getting synapse client...')
+        if not self._synapse_client:
+            self._synapse_client = self.get_mgmt_svc_client(SynapseManagementClient,
+                                                            base_url=self._cloud_environment.endpoints.resource_manager)
+        return self._synapse_client
 
 
 class AzureRMAuthException(Exception):

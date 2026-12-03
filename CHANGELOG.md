@@ -1,4 +1,172 @@
 # Change Log
+## v4.3.0 (2026-11-27)
+
+### NEW MODULES
+  - azure_rm_apimanagementproduct: ([#2400](https://github.com/ansible-collections/azure/pull/2400))
+  - azure_rm_apimanagementproduct_info: ([#2400](https://github.com/ansible-collections/azure/pull/2400))
+  - azure_rm_dataprotectionbackuppolicydisk: ([#2409](https://github.com/ansible-collections/azure/pull/2409))
+  - azure_rm_dataprotectionbackuppolicydisk_info: ([#2409](https://github.com/ansible-collections/azure/pull/2409))
+  - azure_rm_databrickscluster: ([#2413](https://github.com/ansible-collections/azure/pull/2413))
+  - azure_rm_databrickscluster_info: ([#2413](https://github.com/ansible-collections/azure/pull/2413))
+  - azure_rm_databricksnotebook: ([#2413](https://github.com/ansible-collections/azure/pull/2413))
+  - azure_rm_aksfleet: ([#2405](https://github.com/ansible-collections/azure/pull/2405))
+  - azure_rm_aksfleet_info: ([#2405](https://github.com/ansible-collections/azure/pull/2405))
+  - azure_rm_managedapplication: ([#2414](https://github.com/ansible-collections/azure/pull/2414))
+  - azure_rm_managedapplication_info: ([#2414](https://github.com/ansible-collections/azure/pull/2414))
+  - azure_rm_synapseworkspace: ([#2419](https://github.com/ansible-collections/azure/pull/2419))
+  - azure_rm_synapseworkspace_info: ([#2419](https://github.com/ansible-collections/azure/pull/2419))
+  - azure_rm_cosmosdbsqlcontainer: ([#2412](https://github.com/ansible-collections/azure/pull/2412))
+  - azure_rm_cosmosdbsqlcontainer_info: ([#2412](https://github.com/ansible-collections/azure/pull/2412))
+  - azure_rm_managedredis: ([#2406](https://github.com/ansible-collections/azure/pull/2406))
+  - azure_rm_managedredis_info: ([#2406](https://github.com/ansible-collections/azure/pull/2406))
+  - azure_rm_policydefinition: ([#2422](https://github.com/ansible-collections/azure/pull/2422))
+  - azure_rm_policydefinition_info: ([#2422](https://github.com/ansible-collections/azure/pull/2422))
+
+### FEATURE ENHANCEMENT
+  - plugins/doc_fragments/azure.py: Document installing Azure CLI separately for CLI auth ([#2408](https://github.com/ansible-collections/azure/pull/2408))
+  - plugins/doc_fragments/azure_plugin.py: Document installing Azure CLI separately for CLI auth ([#2408](https://github.com/ansible-collections/azure/pull/2408))
+  - roles/azure_arc/: Agent version convergence and offboarding ([#2394](https://github.com/ansible-collections/azure/pull/2394))
+  - .github/workflows/rh_certification_checker.yml: Upgrade partner certification checker to `v6.0.0` ([#2415](https://github.com/ansible-collections/azure/pull/2415))
+  - requirements.txt:
+    - Add `azure-mgmt-containerservicefleet==4.0.0` dependency ([#2405](https://github.com/ansible-collections/azure/pull/2405))
+    - Add `azure-mgmt-redisenterprise==3.1.0` dependency ([#2406](https://github.com/ansible-collections/azure/pull/2406))
+    - Add `azure-mgmt-synapse==2.0.0` and `six` dependencies ([#2419](https://github.com/ansible-collections/azure/pull/2419))
+    - Move AKS modules to `azure-mgmt-containerservice==41.9.0` ([#2421](https://github.com/ansible-collections/azure/pull/2421))
+  - plugins/modules/azure_rm_backupazurevm.py: Add include_disks and exclude_disks ([#2416](https://github.com/ansible-collections/azure/pull/2416))
+  - plugins/modules/azure_rm_aks.py: Move AKS modules to `azure-mgmt-containerservice==41.9.0` ([#2421](https://github.com/ansible-collections/azure/pull/2421))
+  - plugins/modules/azure_rm_aks_info.py: Move AKS modules to `azure-mgmt-containerservice==41.9.0` ([#2421](https://github.com/ansible-collections/azure/pull/2421))
+  - plugins/modules/azure_rm_aksagentpool.py: Move AKS modules to `azure-mgmt-containerservice==41.9.0` ([#2421](https://github.com/ansible-collections/azure/pull/2421))
+  - plugins/modules/azure_rm_aksagentpool_info.py: Move AKS modules to `azure-mgmt-containerservice==41.9.0` ([#2421](https://github.com/ansible-collections/azure/pull/2421))
+  - plugins/modules/azure_rm_aksversion_info.py: Move AKS modules to `azure-mgmt-containerservice==41.9.0` ([#2421](https://github.com/ansible-collections/azure/pull/2421))
+
+### BUG FIXING
+  - plugins/modules/azure_rm_dnsrecordset.py: Fix MX and NS record type and return values ([#2404](https://github.com/ansible-collections/azure/pull/2404))
+  - plugins/modules/azure_rm_privatednsrecordset.py: Fix MX and NS record type and return values ([#2404](https://github.com/ansible-collections/azure/pull/2404))
+  - plugins/modules/azure_rm_servicebustopic.py: Send `requires_duplicate_detection` and fix Service Bus entity updates ([#2411](https://github.com/ansible-collections/azure/pull/2411))
+  - plugins/modules/azure_rm_servicebusqueue.py: Send `requires_duplicate_detection` and fix Service Bus entity updates ([#2411](https://github.com/ansible-collections/azure/pull/2411))
+  - plugins/modules/azure_rm_servicebustopicsubscription.py: Send `requires_duplicate_detection` and fix Service Bus entity updates ([#2411](https://github.com/ansible-collections/azure/pull/2411))
+
+
+## v4.2.0 (2026-10-30)
+
+### NEW MODULES
+  - azure_rm_dataprotectionbackupinstancedisk:([#2375](https://github.com/ansible-collections/azure/pull/2375))
+  - azure_rm_dataprotectionbackupinstancedisk_info:([#2375](https://github.com/ansible-collections/azure/pull/2375))
+  - azure_rm_searchindex:([#2377](https://github.com/ansible-collections/azure/pull/2377))
+  - azure_rm_searchindex_info:([#2377](https://github.com/ansible-collections/azure/pull/2377))
+  - azure_rm_searchdatasource:([#2384](https://github.com/ansible-collections/azure/pull/2384))
+  - azure_rm_searchdatasource_info:([#2384](https://github.com/ansible-collections/azure/pull/2384))
+  - azure_rm_cognitiveservicesdeployment:([#2383](https://github.com/ansible-collections/azure/pull/2383))
+  - azure_rm_cognitiveservicesdeployment_info:([#2383](https://github.com/ansible-collections/azure/pull/2383))
+  - azure_rm_searchindexer:([#2387](https://github.com/ansible-collections/azure/pull/2387))
+  - azure_rm_searchindexer_info:([#2387](https://github.com/ansible-collections/azure/pull/2387))
+  - azure_rm_searchsynonymmap:([#2386](https://github.com/ansible-collections/azure/pull/2386))
+  - azure_rm_searchsynonymmap_info:([#2386](https://github.com/ansible-collections/azure/pull/2386))
+  - azure_rm_searchskillset:([#2385](https://github.com/ansible-collections/azure/pull/2385))
+  - azure_rm_searchskillset_info:([#2385](https://github.com/ansible-collections/azure/pull/2385))
+  - azure_rm_containerappdaprcomponent:([#2396](https://github.com/ansible-collections/azure/pull/2396))
+  - azure_rm_containerappdaprcomponent_info:([#2396](https://github.com/ansible-collections/azure/pull/2396))
+  - azure_rm_subscriptiondeployment:([#2389](https://github.com/ansible-collections/azure/pull/2389))
+  - azure_rm_subscriptiondeployment_info:([#2389](https://github.com/ansible-collections/azure/pull/2389))
+
+### FEATURE ENHANCEMENT
+  - requirements.txt: Update `azure-cli-core` to `2.91.0` to lift cryptography cap ([#2382](https://github.com/ansible-collections/azure/pull/2382))
+  - plugins/modules/azure_rm_virtualmachinescaleset.py: Add `load_balancer_backend_pool_name` to azure_rm_virtualmachinescaleset ([#2379](https://github.com/ansible-collections/azure/pull/2379))
+  - plugins/module_utils/azure_rm_search_common.py: Add shared `merge_search_update` helper for the Search modules ([#2388](https://github.com/ansible-collections/azure/pull/2388))
+  - plugins/inventory/azure_rm.py: Evaluate azure_rm inventory host filters before fetching VM details ([#2391](https://github.com/ansible-collections/azure/pull/2391))
+  - plugins/modules/azure_rm_recoveryservicesvault*: Manage Recovery Services vault properties with the SDK (Note: azure_rm_recoveryservicesvaultconfig and azure_rm_recoveryservicesvaultconfig_info are deprecated and will be removed in `5.0.0`) ([#2395](https://github.com/ansible-collections/azure/pull/2395))
+  - sanity-requirements.txt: Bump pylint from `3.3.7` to `4.0.9`. ([#2402](https://github.com/ansible-collections/azure/pull/2402))
+
+### BUG FIXING
+  - plugins/modules/azure_rm_virtualnetwork.py: Reconcile added address prefixes in purge mode ([#2378](https://github.com/ansible-collections/azure/pull/2378))
+  - plugins/modules/azure_rm_resource.py: Ignore server-added fields in azure_rm_resource idempotency ([#2380](https://github.com/ansible-collections/azure/pull/2380))
+  - plugins/modules/azure_rm_vmbackuppolicy.py: Match weekly retention days to schedule days in vmbackuppolicy (Note: azure_rm_vmbackuppolicy and azure_rm_vmbackuppolicy_info are deprecated and will be removed in `5.0.0`)([#2393](https://github.com/ansible-collections/azure/pull/2393))
+  - plugins/modules/azure_rm_apimanagement.py: Fix api_version change detection ([#2398](https://github.com/ansible-collections/azure/pull/2398))
+  - plugins/modules/azure_rm_webappvnetconnection.py: Fix error message index error ([#2398](https://github.com/ansible-collections/azure/pull/2398))
+  - plugins/inventory/azure_rm.py: Forward certificate and OIDC auth options in inventory plugins ([#2399](https://github.com/ansible-collections/azure/pull/2399))
+  - plugins/inventory/azure_kql.py: Forward certificate and OIDC auth options in inventory plugins ([#2399](https://github.com/ansible-collections/azure/pull/2399))
+
+
+## v4.1.0 (2026-09-29)
+
+### NEW MODULES
+  - azure_rm_backupjob_info:([#2343](https://github.com/ansible-collections/azure/pull/2343))
+  - azure_rm_userassignedidentity:([#2361](https://github.com/ansible-collections/azure/pull/2361))
+  - azure_rm_userassignedidentity_info:([#2361](https://github.com/ansible-collections/azure/pull/2361))
+  - azure_rm_servicebusrule: ([#2363](https://github.com/ansible-collections/azure/pull/2363))
+  - azure_rm_servicebusrule_info: ([#2363](https://github.com/ansible-collections/azure/pull/2363))
+  - azure_rm_federatedidentitycredential: ([#2368](https://github.com/ansible-collections/azure/pull/2368))
+  - azure_rm_federatedidentitycredential_info: ([#2368](https://github.com/ansible-collections/azure/pull/2368))
+  - azure_rm_dataprotectionbackupvault: ([#2369](https://github.com/ansible-collections/azure/pull/2369))
+  - azure_rm_dataprotectionbackupvault_info: ([#2369](https://github.com/ansible-collections/azure/pull/2369))
+
+### FEATURE ENHANCEMENT
+  - meta/runtime.yml: Register all modules in meta/runtime.yml ([#2362](https://github.com/ansible-collections/azure/pull/2362))
+  - CONTRIBUTING.md: Add contribution guide when developing new module ([#2362](https://github.com/ansible-collections/azure/pull/2362))
+  - plugins/modules/azure_rm_azurefirewall.py: SDK refactor and DNS proxy support ([#2358](https://github.com/ansible-collections/azure/pull/2358))
+  - plugins/modules/azure_rm_azurefirewall_info.py: SDK refactor and DNS proxy support ([#2358](https://github.com/ansible-collections/azure/pull/2358))
+  - plugins/modules/azure_rm_appgateway.py: Add zones parameter to azure_rm_appgateway ([#2367](https://github.com/ansible-collections/azure/pull/2367))
+  - plugins/modules/azure_rm_subnet.py: Add support for Microsoft.Network/dnsResolvers subnet delegation ([#2364](https://github.com/ansible-collections/azure/pull/2364))
+
+### BUG FIXING
+  - README.md: Address automation hub v4.0.0 certification review items ([#2356](https://github.com/ansible-collections/azure/pull/2356))
+  - galaxy.yml: Address automation hub v4.0.0 certification review items ([#2356](https://github.com/ansible-collections/azure/pull/2356))
+  - .github/workflows/ansible-test.yml: Address automation hub v4.0.0 certification review items ([#2356](https://github.com/ansible-collections/azure/pull/2356))
+  - plugins/modules/azure_rm_virtualmachine.py: Use StorageV2 kind for auto-created VM storage account ([#2372](https://github.com/ansible-collections/azure/pull/2372))
+  - plugins/modules/azure_rm_virtualmachine.py: Document swap_os_disk as attach-os-disk and add create guards ([#2370](https://github.com/ansible-collections/azure/pull/2370))
+
+
+## v4.0.0 (2026-08-31)
+
+### NEW MODULES
+  - azure_rm_containerapp: ([#2353](https://github.com/ansible-collections/azure/pull/2353))
+  - azure_rm_containerapp_info: ([#2353](https://github.com/ansible-collections/azure/pull/2353))
+  - azure_rm_containerappenvironment: ([#2353](https://github.com/ansible-collections/azure/pull/2353))
+  - azure_rm_containerappenvironment_info: ([#2353](https://github.com/ansible-collections/azure/pull/2353))
+  - azure_rm_loadbalancerbackendaddresspool: ([#2354](https://github.com/ansible-collections/azure/pull/2354))
+  - azure_rm_loadbalancerbackendaddresspool_info: ([#2354](https://github.com/ansible-collections/azure/pull/2354))
+
+### FEATURE ENHANCEMENT
+  - extensions/eda/plugins/event_source/azure*.py: Add UUID validation to Azure EDA source plugins. ([#2299](https://github.com/ansible-collections/azure/pull/2299))
+  - sanity-requirements.txt: Bump cryptography from `48.0.1` to `50.0.0`. ([#2330](https://github.com/ansible-collections/azure/pull/2330))
+  - requirements.txt: Remove `azure-mgmt-rdbms==10.2.0b17` (no remaining consumer after MariaDB / MySQL Single / PostgreSQL Single Server module removal). ([#2339](https://github.com/ansible-collections/azure/pull/2339))
+  - plugins/modules/azure_rm_virtualmachinesize_info.py: Migrate to Resource SKUs API and add Write Accelerator disk limit. ([#2316](https://github.com/ansible-collections/azure/pull/2316))
+  - plugins/modules/azure_rm_arcmachineextensions.py: Emit signals from arc extensions module. ([#2311](https://github.com/ansible-collections/azure/pull/2311))
+  - plugins/inventory/azure_rm.py: Templates `cloud_environment` option. ([#2341](https://github.com/ansible-collections/azure/pull/2341))
+  - plugins/modules/azure_rm_aks.py:
+    - Add support for `use_aad_auth` option of the `monitoring` add-on, `enable_secret_rotation` and `rotation_poll_interval` for `azure_keyvault_secrets_provider` add-on. ([#2314](https://github.com/ansible-collections/azure/pull/2314))
+    - Add `load_balancer_profile`. ([#2347](https://github.com/ansible-collections/azure/pull/2347))
+    - Add `storage_profile`. ([#2345](https://github.com/ansible-collections/azure/pull/2345))
+
+### BUG FIXING
+  - plugins/modules/azure_rm_virtualmachinescaleset.py: Fix pre-existing bugs and clean up. ([#2300](https://github.com/ansible-collections/azure/pull/2300))
+  - plugins/modules/azure_rm_publicipaddress_info.py: Remove long-stale `azure_publicipaddresses` return docs and dead code. ([#2324](https://github.com/ansible-collections/azure/pull/2324))
+  - plugins/modules/azure_rm_manageddisk.py: Fix update `attach_caching` on managed disk when `managed_by` is not resupplied. ([#2331](https://github.com/ansible-collections/azure/pull/2331))
+  - extensions/audit/event_query.yml: Normalize telemetry taxonomy `device_type` and `infra_bucket` values. ([#2312](https://github.com/ansible-collections/azure/pull/2312))
+  - plugins/modules/azure_rm_monitordatacollectionrules.py: Fix `extension_name` and `extension_settings` type. ([#2315](https://github.com/ansible-collections/azure/pull/2315))
+  - plugins/modules/azure_rm_postgresqlflexible{administrator,configuration,server}*: Migrated `postgresqlflexibleservers` related modules from deprecated `azure.mgmt.rdbms.postgresql_flexibleservers` to `azure-mgmt-postgresqlflexibleservers==2.0.0`. ([#2336](https://github.com/ansible-collections/azure/pull/2336))
+  - plugins/*: Replace `ansible.module_utils.six` with Python stdlib equivalents across all remaining call sites. ([#2305](https://github.com/ansible-collections/azure/pull/2305))
+  - plugins/*: Replace deprecated `ansible.module_utils._text` import by `ansible.module_utils.common.text.converters` across all remaining call sites. ([#2352](https://github.com/ansible-collections/azure/pull/2352))
+
+### BREAKING CHANGE
+  - azure_rm_virtualmachinescaleset: Changed default values for `capacity`, `single_placement_group`, `orchestration_mode`, `platform_fault_domain_count` and `os_disk_caching`. ([#2300](https://github.com/ansible-collections/azure/pull/2300))
+  - azure_rm_containerinstance: Remove no-op top-level `ports` option. ([#2328](https://github.com/ansible-collections/azure/pull/2328))
+  - azure_rm_storageaccount: Remove legacy `Storage` and `BlobStorage` values from `kind` option. ([#2327](https://github.com/ansible-collections/azure/pull/2327))
+  - azure_rm_adapplication: Remove deprecated `password` argument. ([#2326](https://github.com/ansible-collections/azure/pull/2326))
+  - plugins/lookup/azure_keyvault_secret.py: Remove deprecated `use_cli` option (use `auth_source=cli`). ([#2325](https://github.com/ansible-collections/azure/pull/2325))
+  - azure_rm_sqlserver: Remove deprecated string form of `identity`. ([#2323](https://github.com/ansible-collections/azure/pull/2323))
+  - azure_rm_sqldatabase: Remove deprecated `edition` option (use `sku`). ([#2321](https://github.com/ansible-collections/azure/pull/2321))
+  - azure_rm_cosmosdbaccount*: Remove deprecated `ip_range_filter` option (use `ip_rules`). ([#2320](https://github.com/ansible-collections/azure/pull/2320))
+  - azure_rm_virtualhubconnection*: Remove deprecated `allow_remote_vnet_to_use_hub_vnet_gateways` and `allow_hub_to_remote_vnet_transit` options. ([#2317](https://github.com/ansible-collections/azure/pull/2317))
+  - azure_rm_appgateway: Remove `disabled_rule_groups`, `enabled`, `exclusions`, `file_upload_limit_in_mb`, `firewall_mode`, `max_request_body_size`, `max_request_body_size_in_kb`, `request_body_check`, `rule_set_type`, `rule_set_version`, and promote `firewall_policy` to top-level module option. ([#2318](https://github.com/ansible-collections/azure/pull/2318))
+  - azure_rm_virtualmachine, azure_rm_virtualmachine_info: Remove deprecated unmanaged-disk (VHD page blob) options, `storage_account_name`, `storage_container_name`, `storage_blob_name`. ([#2329](https://github.com/ansible-collections/azure/pull/2329))
+  - azure_rm_cognitivesearch_info: Always return a list for results. ([#2332](https://github.com/ansible-collections/azure/pull/2332))
+  - azure_rm_mariadb*: Modules removed as retired by Azure DB for MariaDB (2025-09-19); migrate to Flexible Server counterparts. ([#2339](https://github.com/ansible-collections/azure/pull/2339))
+  - azure_rm_mysql{configuration,database,firewallrule,server}*: Modules removed as retired by Azure DB for MySQL Single Server (2024-09-16); migrate to `azure_rm_mysqlflexible*`. ([#2339](https://github.com/ansible-collections/azure/pull/2339))
+  - azure_rm_postgresql{configuration,database,firewallrule,server}*: Modules removed as retired by Azure DB for PostgreSQL Single Server (2025-03-28); migrate to `azure_rm_postgresqlflexible*`. ([#2339](https://github.com/ansible-collections/azure/pull/2339))
+  - azure_rm_adgroup*: Removed `raw_membership` and added `include_transitive_members`, as now both modules query the Microsoft Graph beta endpoint. ([#2337](https://github.com/ansible-collections/azure/pull/2337))
+
+
 ## v3.21.0 (2026-07-28)
 
 ### NEW MODULES
