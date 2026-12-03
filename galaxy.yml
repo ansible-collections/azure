@@ -9,7 +9,7 @@ namespace: azure
 name: azcollection
 
 # The version of the collection. Must be compatible with semantic versioning
-version: 4.0.0
+version: 4.3.0
 
 # The path to the Markdown (.md) readme file. This path is relative to the root of the collection
 readme: README.md
@@ -66,10 +66,16 @@ issues: https://github.com/ansible-collections/azure/issues
 build_ignore:
   - '*.tar.gz'
   - '*venv*'
+  - '.github'
   - '.vscode'
   - 'ansible_collections'
   - 'ansible.cfg'
-  - 'tests'
   - "*cloud-config-azure.ini"
   - "*cloud-config-azure.yml"
   - '.ansible-lint'
+  - 'tests/integration'
+  - 'tests/integration_common_tasks'
+  - 'tests/output'
+  - 'tests/sanity'
+  - 'tests/unit'
+  - 'tests/utils'

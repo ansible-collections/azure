@@ -20,6 +20,7 @@
         name: "minimal{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -29,7 +30,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
         api_server_access_profile:
           authorized_ip_ranges:
@@ -73,6 +74,7 @@
         name: "minimal{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -84,7 +86,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
         api_server_access_profile:
           authorized_ip_ranges:
@@ -112,6 +114,7 @@
         name: "minimal{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -124,7 +127,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
         api_server_access_profile:
           authorized_ip_ranges:
@@ -168,6 +171,7 @@
         name: "minimal{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -180,7 +184,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
         api_server_access_profile:
           authorized_ip_ranges:
@@ -208,6 +212,7 @@
         name: "minimal{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -220,7 +225,7 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
         api_server_access_profile:
           authorized_ip_ranges:
@@ -263,13 +268,14 @@
         name: "minimal{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
         api_server_access_profile:
           authorized_ip_ranges:
@@ -320,6 +326,7 @@
         name: "min{{ rpfx }}-sec"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-sec-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -336,7 +343,7 @@
         agent_pool_profiles:
           - name: default
             count: 2
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
             security_profile:
               enable_vtpm: true
@@ -362,6 +369,7 @@
         name: "min{{ rpfx }}-sec"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-sec-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -378,7 +386,7 @@
         agent_pool_profiles:
           - name: default
             count: 2
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
             security_profile:
               enable_vtpm: true
@@ -404,6 +412,7 @@
         name: "min{{ rpfx }}-sec"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-min"
+        node_resource_group: "{{ resource_group }}-min-sec-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -420,7 +429,7 @@
         agent_pool_profiles:
           - name: default
             count: 2
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
             security_profile:
               enable_vtpm: false

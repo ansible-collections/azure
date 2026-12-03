@@ -20,6 +20,7 @@
         name: "win{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-win"
+        node_resource_group: "{{ resource_group }}-win-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -33,13 +34,13 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
             os_type: Linux
             os_sku: Ubuntu
           - name: def
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: User
             os_type: Windows
             os_sku: Windows2022
@@ -79,6 +80,7 @@
         name: "win{{ rpfx }}"
         location: "{{ location }}"
         resource_group: "{{ resource_group }}-win"
+        node_resource_group: "{{ resource_group }}-win-node"
         kubernetes_version: "{{ versions.azure_aks_versions[0] }}"
         dns_prefix: "aks{{ rpfx }}"
         enable_rbac: true
@@ -92,13 +94,13 @@
         agent_pool_profiles:
           - name: default
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: System
             os_type: Linux
             os_sku: Ubuntu
           - name: def
             count: 1
-            vm_size: Standard_D2s_v3
+            vm_size: "{{ azure_test_vm_size }}"
             mode: User
             os_type: Windows
             os_sku: Windows2022

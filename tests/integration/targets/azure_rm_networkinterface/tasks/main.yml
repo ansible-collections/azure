@@ -849,6 +849,35 @@
         name: "{{ nic_name1 }}"
         state: absent
 
+    - name: Create NIC with default security group and no open ports
+      azure.azcollection.azure_rm_networkinterface:
+        resource_group: "{{ resource_group }}-nic01"
+        name: "tn{{ rpfx }}noports"
+        virtual_network:
+          name: "tn{{ rpfx }}"
+          resource_group: "{{ resource_group }}-nic02"
+        subnet_name: "tn{{ rpfx }}"
+        security_group: "tn{{ rpfx }}noports"
+        os_type: Linux
+        open_ports: []
+
+    - name: Get the default security group
+      azure.azcollection.azure_rm_securitygroup_info:
+        resource_group: "{{ resource_group }}-nic01"
+        name: "tn{{ rpfx }}noports"
+      register: output
+
+    - name: Assert the security group has no rules
+      ansible.builtin.assert:
+        that:
+          - output.securitygroups[0].rules | length == 0
+
+    - name: Delete NIC with no open ports
+      azure.azcollection.azure_rm_networkinterface:
+        resource_group: "{{ resource_group }}-nic01"
+        name: "tn{{ rpfx }}noports"
+        state: absent
+
     - name: Delete the application security group (check mode)
       azure.azcollection.azure_rm_applicationsecuritygroup:
         resource_group: "{{ resource_group }}-nic01"
@@ -890,12 +919,13 @@
       loop:
         - '{{ nic_name1 }}'
         - 'tn{{ rpfx }}sg'
+        - 'tn{{ rpfx }}noports'
 
     - name: Assert the security group deleted
       ansible.builtin.assert:
         that:
           - output is changed
-          - output.results | length == 2
+          - output.results | length == 3
 
     - name: Delete virtual network
       azure.azcollection.azure_rm_virtualnetwork:
