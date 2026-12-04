@@ -1036,7 +1036,7 @@ class AzureHost(object):
                 name=self._vmss['name'],
             ) if self._vmss else {},
             virtual_machine_size=self._vm_model['properties']['hardwareProfile'].get('vmSize') if self._vm_model['properties'].get('hardwareProfile') else None,
-            plan=self._vm_model['properties']['plan']['name'] if self._vm_model['properties'].get('plan') else None,
+            plan=(self._vm_model.get('plan') or {}).get('name'),
             resource_group=parse_resource_id(self._vm_model['id']).get('resource_group').lower(),
             default_inventory_hostname=self.default_inventory_hostname,
             creation_time=createdAt if createdAt else self._vm_model['properties'].get('timeCreated'),
