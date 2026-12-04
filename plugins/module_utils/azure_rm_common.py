@@ -940,6 +940,9 @@ class AzureRMModuleBase(object):
 
         if not profile_raw:
             self.module.warn("Azure API profile {0} does not define an entry for {1}".format(api_profile_name, client_type_name))
+            # Let the SDK's multiapi client resolve its own default API version
+            # per operation group instead of forcing a profile without one.
+            return None
 
         if isinstance(profile_raw, dict):
             if not profile_raw.get('default_api_version'):
@@ -995,7 +998,7 @@ class AzureRMModuleBase(object):
         api_profile_dict = {}
 
         if self.api_profile:
-            api_profile_dict = self.get_api_profile(client_type.__name__, self.api_profile)
+            api_profile_dict = self.get_api_profile(client_type.__name__, self.api_profile) or {}
 
         # unversioned clients won't accept profile; only send it if necessary
         # clients without a version specified in the profile will use the default
@@ -1535,8 +1538,7 @@ class AzureRMModuleBase(object):
         self.log('Getting policy client')
         if not self._policy_client:
             self._policy_client = self.get_mgmt_svc_client(PolicyClient,
-                                                           base_url=self._cloud_environment.endpoints.resource_manager,
-                                                           api_version=PolicyClient.DEFAULT_API_VERSION)
+                                                           base_url=self._cloud_environment.endpoints.resource_manager)
         return self._policy_client
 
     @property

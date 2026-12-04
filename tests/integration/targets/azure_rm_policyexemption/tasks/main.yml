@@ -1,0 +1,234 @@
+- name: Set the test resource names
+  ansible.builtin.set_fact:
+    policy_definition_name: "ped{{ resource_group | hash('md5') | truncate(11, true, '') }}"
+    policy_assignment_name: "pea{{ resource_group | hash('md5') | truncate(12, true, '') }}"
+    policy_exemption_name: "pe{{ resource_group | hash('md5') | truncate(13, true, '') }}"
+    policy_rg_exemption_name: "perg{{ resource_group | hash('md5') | truncate(11, true, '') }}"
+
+- name: Exercise policy exemption modules
+  block:
+    - name: Create a parameterized policy definition to assign
+      azure.azcollection.azure_rm_policydefinition:
+        name: "{{ policy_definition_name }}"
+        display_name: Audit a tag parameter
+        parameters:
+          tagName:
+            type: String
+            metadata:
+              displayName: Tag name
+        policy_rule:
+          if:
+            field: "[parameters('tagName')]"
+            exists: false
+          then:
+            effect: audit
+
+    - name: Set the assigned definition id
+      ansible.builtin.set_fact:
+        policy_definition_id: "/subscriptions/{{ azure_subscription_id }}/providers/Microsoft.Authorization/policyDefinitions/{{ policy_definition_name }}"
+
+    - name: Create a policy assignment to exempt from
+      azure.azcollection.azure_rm_policyassignment:
+        name: "{{ policy_assignment_name }}"
+        policy_definition_id: "{{ policy_definition_id }}"
+        display_name: Audit a tag parameter
+        parameters:
+          tagName:
+            value: tags.costCenter
+
+    - name: Set the assignment id
+      ansible.builtin.set_fact:
+        policy_assignment_id: "/subscriptions/{{ azure_subscription_id }}/providers/Microsoft.Authorization/policyAssignments/{{ policy_assignment_name }}"
+
+    - name: Predict exemption creation without creating it
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Mitigated
+        expires_on: 2027-12-31
+        display_name: Exempt until migration
+        description: The resource group is being migrated
+      check_mode: true
+      register: policy_exemption_check
+
+    - name: Assert exemption creation check mode
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_check is changed
+
+    - name: Create a policy exemption at the subscription scope
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Mitigated
+        expires_on: 2027-12-31
+        display_name: Exempt until migration
+        description: The resource group is being migrated
+      register: policy_exemption_created
+
+    - name: Assert the policy exemption was created
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_created is changed
+          - policy_exemption_created.policy_exemption.exemption_category == 'Mitigated'
+          - policy_exemption_created.policy_exemption.expires_on is not none
+          - policy_exemption_created.policy_exemption.display_name == 'Exempt until migration'
+
+    - name: Reconcile the policy exemption idempotently
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Mitigated
+        expires_on: 2027-12-31
+        display_name: Exempt until migration
+        description: The resource group is being migrated
+      register: policy_exemption_reconcile
+
+    - name: Assert the policy exemption reconciliation is idempotent
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_reconcile is not changed
+
+    - name: Update the policy exemption category
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Waiver
+        expires_on: 2027-12-31
+        display_name: Exempt until migration
+        description: The resource group is being migrated
+      register: policy_exemption_updated
+
+    - name: Assert the policy exemption was updated
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_updated is changed
+          - policy_exemption_updated.policy_exemption.exemption_category == 'Waiver'
+
+    - name: Read the policy exemption through its info module
+      azure.azcollection.azure_rm_policyexemption_info:
+        name: "{{ policy_exemption_name }}"
+      register: policy_exemption_info
+
+    - name: Assert the policy exemption facts
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_info.policy_exemptions | length == 1
+          - policy_exemption_info.policy_exemptions[0].name == policy_exemption_name
+          - policy_exemption_info.policy_exemptions[0].exemption_category == 'Waiver'
+          - policy_exemption_info.policy_exemptions[0].description == 'The resource group is being migrated'
+
+    - name: List policy exemptions in the subscription
+      azure.azcollection.azure_rm_policyexemption_info:
+      register: policy_exemption_list
+
+    - name: Assert the test exemption is listed
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_name in (policy_exemption_list.policy_exemptions | map(attribute='name') | list)
+
+    - name: Create a policy exemption at the resource group scope
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_rg_exemption_name }}"
+        resource_group: "{{ resource_group }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Waiver
+      register: policy_rg_exemption_created
+
+    - name: Assert the resource group exemption was created
+      ansible.builtin.assert:
+        that:
+          - policy_rg_exemption_created is changed
+
+    - name: Re-run the resource group exemption task
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_rg_exemption_name }}"
+        resource_group: "{{ resource_group }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Waiver
+      register: policy_rg_exemption_rerun
+
+    - name: Assert the resource group exemption re-run is idempotent
+      ansible.builtin.assert:
+        that:
+          - policy_rg_exemption_rerun is not changed
+
+    - name: List policy exemptions at the resource group scope
+      azure.azcollection.azure_rm_policyexemption_info:
+        resource_group: "{{ resource_group }}"
+      register: policy_rg_exemption_list
+
+    - name: Assert the resource group exemption is listed
+      ansible.builtin.assert:
+        that:
+          - policy_rg_exemption_name in (policy_rg_exemption_list.policy_exemptions | map(attribute='name') | list)
+
+    - name: Predict deletion without deleting the exemption
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        state: absent
+      check_mode: true
+      register: policy_exemption_delete_check
+
+    - name: Assert deletion check mode
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_delete_check is changed
+
+    - name: Delete the policy exemption
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        state: absent
+      register: policy_exemption_deleted
+
+    - name: Assert the policy exemption was deleted
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_deleted is changed
+
+    - name: Repeat policy exemption deletion
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        state: absent
+      register: policy_exemption_deleted_again
+
+    - name: Assert policy exemption deletion idempotency
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_deleted_again is not changed
+
+    - name: Read the deleted policy exemption through its info module
+      azure.azcollection.azure_rm_policyexemption_info:
+        name: "{{ policy_exemption_name }}"
+      register: policy_exemption_info_deleted
+
+    - name: Assert the deleted policy exemption is not returned
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_info_deleted.policy_exemptions | length == 0
+
+  always:
+    - name: Delete the subscription scope policy exemption
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        state: absent
+      ignore_errors: true
+
+    - name: Delete the resource group scope policy exemption
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_rg_exemption_name }}"
+        resource_group: "{{ resource_group }}"
+        state: absent
+      ignore_errors: true
+
+    - name: Delete the policy assignment
+      azure.azcollection.azure_rm_policyassignment:
+        name: "{{ policy_assignment_name }}"
+        state: absent
+      ignore_errors: true
+
+    - name: Delete the policy definition
+      azure.azcollection.azure_rm_policydefinition:
+        name: "{{ policy_definition_name }}"
+        state: absent
+      ignore_errors: true
