@@ -193,7 +193,7 @@ class AzureRMmetricalertsInfo(AzureRMModuleBase):
                 self.log("Could not find subscription id")
                 return []
             else:
-                raise Exception(ex)
+                self.fail("Error getting metric alert {0}: {1}".format(self.name, str(ex)))
         if metric_alert:
             result = [self.serialize_obj(metric_alert, AZURE_OBJECT_CLASS)]
 
@@ -227,7 +227,7 @@ class AzureRMmetricalertsInfo(AzureRMModuleBase):
                 if ex.error.code == 'InvalidSubscriptionId':
                     self.log("Could not find subscription id")
                 else:
-                    raise Exception(ex)
+                    self.fail("Error listing metric alerts: {0}".format(str(ex)))
 
         return result
 

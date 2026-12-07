@@ -128,22 +128,18 @@ options:
     log_path:
         description:
             - Path to a per-invocation debug log file written by this module when I(log_mode=file).
-            - The file is created with mode 0o600 (owner read/write only) and rotated at 10 MB (up to 5 backups).
+            - The file is created with mode 0o600 (owner read/write only) and appended to, never rotated; rotate it externally, for example with logrotate.
             - Distinct from and complementary to Ansible-core's C(ANSIBLE_LOG_PATH) which captures playbook-level output on the controller.
-            - Records SDK diagnostics under the C(azure.azcollection) logger, including the module invocation correlation_id.
-            - On failure, the log also captures the ODataV4 error body plus C(x-ms-request-id) and C(x-ms-correlation-request-id) headers.
+            - Records the collection's own debug messages, each tagged with the module invocation correlation_id.
+            - On failure, records the error message with its HTTP status code, C(x-ms-request-id) and C(x-ms-correlation-request-id).
+            - Values of C(no_log) options are masked. For a task with C(no_log=true), only the correlation_id, status code and request ids are written.
+            - The file may still contain other data returned by Azure, so protect it like other Ansible logs.
         type: str
     log_mode:
         description:
-            - Verbosity mode for the collection's stdlib logger (C(azure.azcollection)).
-            - C(normal) (default) emits only WARNING-level records and matches historical behavior.
-            - C(file) requires I(log_path) and writes DEBUG-level SDK diagnostics to that rotating file.
-            - C(debug) elevates the effective log level to DEBUG regardless of Ansible verbosity.
-            - Automatically elevated to DEBUG when Ansible is invoked with C(-vvv) (or higher).
-            - Also elevated when C(AZURE_LOG_LEVEL) is set to C(DEBUG), C(INFO), C(WARNING), C(ERROR), or C(CRITICAL).
+            - Set to C(file) to write a debug log to I(log_path).
+            - Any other value writes no log file.
         type: str
-        choices: [normal, file, debug]
-        default: normal
     x509_certificate_path:
         description:
             - Path to the X509 certificate used to create the service principal in PEM format.
@@ -181,6 +177,10 @@ notes:
       a [default] section and the following keys: subscription_id, client_id, secret and tenant or
       subscription_id, ad_user and password. It is also possible to add additional profiles. Specify the profile
       by passing profile or setting AZURE_PROFILE in the environment."
+    - When an Azure or Microsoft Graph request fails, the failure result also contains C(response_metadata)
+      (C(status_code), C(request_id), C(correlation_request_id) and the C(x-ms-*), C(Date) and C(X-MSEdge-Ref) response headers),
+      C(error) (the service error C(code), C(message), C(target) and C(details)) and C(correlation_id).
+      Include these values when opening a Microsoft support request.
 
 seealso:
     - name: Sign in with Azure CLI

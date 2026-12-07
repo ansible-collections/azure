@@ -453,7 +453,7 @@ class AzureRMResourceInfo(AzureRMModuleBase):
             try:
                 response = self.mgmt_client.query(self.url, self.method, query_parameters, header_parameters, None, [200, 404], 0, 0)
             except HttpResponseError as e:
-                self.fail_azure(e, msg='Azure REST query failed')
+                self.fail("Azure REST query failed: {0}".format(str(e)))
                 return
             try:
                 if isinstance(response.body(), bytes) and bool(response.body().decode()) is False:

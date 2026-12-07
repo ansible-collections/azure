@@ -15,7 +15,7 @@ import inspect
 import traceback
 import json
 import logging
-import logging.handlers
+import sys
 import uuid
 
 from os.path import expanduser
@@ -23,7 +23,7 @@ import configparser
 import urllib.parse as urlparse
 
 from ansible.module_utils.basic import \
-    AnsibleModule, missing_required_lib, env_fallback
+    AnsibleModule, missing_required_lib, env_fallback, remove_values
 
 try:
     from ansible.module_utils.ansible_release import __version__ as ANSIBLE_VERSION
@@ -48,8 +48,8 @@ AZURE_COMMON_ARGS = dict(
     cert_validation_mode=dict(type='str', choices=['validate', 'ignore']),
     api_profile=dict(type='str', default='latest'),
     adfs_authority_url=dict(type='str', default=None),
-    log_mode=dict(type='str', choices=['normal', 'file', 'debug'], default='normal', no_log=True),
-    log_path=dict(type='str', no_log=True),
+    log_mode=dict(type='str'),
+    log_path=dict(type='str'),
     x509_certificate_path=dict(type='path', no_log=True),
     thumbprint=dict(type='str', no_log=True),
     disable_instance_discovery=dict(type='bool', default=False),
@@ -83,9 +83,11 @@ AZURE_CREDENTIAL_ENV_MAPPING_FALLBACK = dict(
 # Named logger per azure-sdk-for-python design guidelines.
 AZCOLLECTION_LOGGER_NAME = 'azure.azcollection'
 
-# Response headers redacted from fail_azure payloads and pipeline traces.
+# Response headers kept in failure payloads: x-ms-* plus what Microsoft support asks for.
+SUPPORT_RESPONSE_HEADERS = frozenset({'date', 'x-msedge-ref', 'request-id', 'client-request-id'})
+
+# x-ms-* response headers that carry secrets and are redacted.
 SENSITIVE_RESPONSE_HEADERS = frozenset({
-    'authorization', 'cookie', 'set-cookie',
     'x-ms-encryption-key', 'x-ms-encryption-key-sha256',
     'x-ms-copy-source-authorization',
     'x-ms-authorization-auxiliary',
@@ -102,7 +104,14 @@ class _AzcollectionCorrelationFilter(logging.Filter):
         return True
 
 
-class SecureRotatingFileHandler(logging.handlers.RotatingFileHandler):
+class _AzcollectionIdsOnlyFilter(logging.Filter):
+    # Task no_log: true -> only id records reach the file (AnsibleModule.log() writes nothing in that case).
+    def filter(self, record):
+        return getattr(record, 'azcollection_ids_only', False)
+
+
+class SecureFileHandler(logging.FileHandler):
+    # Append-only (no rotation: parallel module processes share log_path and rollover races drop lines).
     # Creates the log file with 0o600 permissions (owner read/write only).
     def _open(self):
         fd = os.open(self.baseFilename, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
@@ -360,6 +369,88 @@ try:
 except ImportError:
     CLIError = Exception
 
+try:
+    from azure.core.exceptions import HttpResponseError
+except ImportError:
+    HttpResponseError = None
+
+try:
+    from kiota_abstractions.api_error import APIError
+except ImportError:
+    APIError = None
+
+
+def _is_service_error(exception):
+    return ((HttpResponseError is not None and isinstance(exception, HttpResponseError))
+            or (APIError is not None and isinstance(exception, APIError)))
+
+
+def azure_error_details(exception=None):
+    '''
+    Extract Microsoft-support diagnostics from an azure-core HttpResponseError
+    or a Microsoft Graph (kiota) APIError.
+
+    Defaults to the exception currently being handled and follows the
+    __cause__/__context__ chain, so wrapped SDK errors are found too.
+    Returns an empty dict when no such error is involved.
+    '''
+    # Default to the exception being handled, then walk the wrap chain to the service error.
+    if exception is None:
+        exception = sys.exc_info()[1]
+    seen = set()
+    while exception is not None and not _is_service_error(exception):
+        if id(exception) in seen:
+            return {}
+        seen.add(id(exception))
+        exception = exception.__cause__ or exception.__context__
+    if exception is None:
+        return {}
+
+    # Where each SDK keeps the response: azure-core on .response, Graph on .response_headers/.error.
+    if HttpResponseError is not None and isinstance(exception, HttpResponseError):
+        response = getattr(exception, 'response', None)
+        headers = getattr(response, 'headers', None) or {}
+        status_code, reason = getattr(exception, 'status_code', None), getattr(exception, 'reason', None)
+        odata = getattr(exception, 'error', None)
+        innererror = getattr(odata, 'innererror', None) or {}
+    else:
+        headers = getattr(exception, 'response_headers', None) or {}
+        status_code, reason = getattr(exception, 'response_status_code', None), None
+        odata = getattr(exception, 'error', None)
+        inner = getattr(odata, 'inner_error', None)
+        innererror = dict((k, str(getattr(inner, k))) for k in ('request_id', 'client_request_id', 'date')
+                          if getattr(inner, k, None) is not None)
+
+    # HTTP status, request ids and the support-relevant headers only (x-ms-*, Date, X-MSEdge-Ref, Graph ids).
+    headers = dict((k, '[REDACTED]' if k.lower() in SENSITIVE_RESPONSE_HEADERS else v)
+                   for k, v in headers.items()
+                   if k.lower().startswith('x-ms-') or k.lower() in SUPPORT_RESPONSE_HEADERS)
+    lower_headers = dict((k.lower(), v) for k, v in headers.items())
+    details = dict(response_metadata=dict(
+        status_code=status_code,
+        reason=reason,
+        request_id=lower_headers.get('x-ms-request-id') or lower_headers.get('request-id') or innererror.get('request_id'),
+        correlation_request_id=lower_headers.get('x-ms-correlation-request-id'),
+        http_headers=headers,
+    ))
+
+    # ODataV4 error body (code, message, target, details).
+    if odata is not None:
+        details['error'] = dict(
+            code=getattr(odata, 'code', None),
+            message=getattr(odata, 'message', None),
+            target=getattr(odata, 'target', None),
+            details=[dict(code=getattr(d, 'code', None), message=getattr(d, 'message', None), target=getattr(d, 'target', None))
+                     for d in (getattr(odata, 'details', None) or [])],
+            innererror=innererror,
+        )
+
+    # Paging token, present when a list call fails mid-way.
+    continuation_token = getattr(exception, 'continuation_token', None)
+    if continuation_token:
+        details['continuation_token'] = continuation_token
+    return details
+
 
 def azure_id_to_dict(id):
     pieces = re.sub(r'^\/', '', id).split('/')
@@ -431,7 +522,8 @@ class AzureRMModuleBase(object):
                                     required_if=merged_required_if,
                                     required_by=required_by)
 
-        self.correlation_id = str(uuid.uuid4())
+        # Kept across repeated __init__ calls (e.g. azure_rm_dnsrecordset's skip_exec first pass).
+        self.correlation_id = getattr(self, 'correlation_id', None) or str(uuid.uuid4())
         self._configure_azure_logging()
 
         if AZURE_IMPORT_ERROR:
@@ -526,7 +618,13 @@ class AzureRMModuleBase(object):
             self.validate_tags(self.module.params['tags'])
 
         if not skip_exec:
-            res = self.exec_module(**self.module.params)
+            try:
+                res = self.exec_module(**self.module.params)
+            except Exception as exc:
+                # Azure/Graph errors a module did not catch (even wrapped) still fail with diagnostics; others keep the traceback.
+                if azure_error_details(exc):
+                    self.fail(str(exc), exception=traceback.format_exc())
+                raise
             self.module.exit_json(**res)
 
     def exec_module(self, **kwargs):
@@ -536,77 +634,44 @@ class AzureRMModuleBase(object):
         '''
         Shortcut for calling module.fail()
 
+        Used by every module. Takes only a message; if called inside an except
+        block handling an azure-core HttpResponseError or a Microsoft Graph
+        APIError, the azure_error_details() fields are added automatically.
+        Explicit kwargs take precedence.
+
         :param msg: Error message text.
         :param kwargs: Any key=value pairs
         :return: None
         '''
+        # Azure diagnostics from the exception being handled, if any.
+        for key, value in azure_error_details().items():
+            kwargs.setdefault(key, value)
+        if getattr(self, 'correlation_id', None):
+            kwargs.setdefault('correlation_id', self.correlation_id)
+        # Record the failure and its request ids in the log_mode=file log.
+        metadata = kwargs.get('response_metadata') or {}
+        ids = '[status_code={0} request_id={1} correlation_request_id={2}]'.format(
+            metadata.get('status_code'), metadata.get('request_id'), metadata.get('correlation_request_id'))
+        if getattr(self.module, 'no_log', False):
+            logging.getLogger(AZCOLLECTION_LOGGER_NAME).warning('azcollection failure (message hidden by no_log) %s', ids,
+                                                                extra=dict(azcollection_ids_only=True))
+        else:
+            self._log_masked(logging.WARNING, 'azcollection failure: {0} {1}'.format(msg, ids))
         self.module.fail_json(msg=msg, **kwargs)
 
-    def fail_azure(self, exception, msg=None, **kwargs):
-        '''
-        Fail with structured azure-core exception detail.
-
-        Surfaces status_code, x-ms-request-id, x-ms-correlation-request-id,
-        redacted response headers, and ODataV4 error fields (code, message,
-        target, details, innererror).
-        Binds to azure.core.exceptions.HttpResponseError public shape.
-        '''
-        try:
-            from azure.core.exceptions import HttpResponseError, AzureError
-        except ImportError:
-            self.module.fail_json(msg=str(msg or exception), exception=traceback.format_exc())
-            return
-
-        last_traceback = traceback.format_exc()
-        except_msg = str(getattr(exception, 'message', None) or exception)
-        message = "{0}: {1}".format(msg, except_msg) if msg else except_msg
-
-        failure = dict(msg=message, exception=last_traceback,
-                       correlation_id=getattr(self, 'correlation_id', None))
-        failure.update(kwargs)
-
-        if isinstance(exception, HttpResponseError):
-            response = getattr(exception, 'response', None)
-            headers = dict(getattr(response, 'headers', {}) or {}) if response else {}
-            failure['response_metadata'] = {
-                'status_code': getattr(exception, 'status_code', None),
-                'reason': getattr(exception, 'reason', None),
-                'request_id': headers.get('x-ms-request-id'),
-                'correlation_request_id': headers.get('x-ms-correlation-request-id'),
-                'http_headers': {k: ('[REDACTED]' if k.lower() in SENSITIVE_RESPONSE_HEADERS else v)
-                                 for k, v in headers.items()},
-            }
-            odata = getattr(exception, 'error', None)
-            if odata is not None:
-                failure['error'] = {
-                    'code': getattr(odata, 'code', None),
-                    'message': getattr(odata, 'message', None),
-                    'target': getattr(odata, 'target', None),
-                    'details': [
-                        {'code': d.code, 'message': d.message, 'target': d.target}
-                        for d in (getattr(odata, 'details', None) or [])
-                    ],
-                    'innererror': getattr(odata, 'innererror', None) or {},
-                }
-            ct = getattr(exception, 'continuation_token', None)
-            if ct:
-                failure['continuation_token'] = ct
-        elif isinstance(exception, AzureError):
-            failure['transport_error'] = True
-
-        logging.getLogger(AZCOLLECTION_LOGGER_NAME).warning('azcollection failure: %s', message)
-        self.module.fail_json(**failure)
+    def _log_masked(self, level, msg):
+        # The log file is written before fail_json/exit_json mask no_log values, so mask here.
+        logger = logging.getLogger(AZCOLLECTION_LOGGER_NAME)
+        if logger.isEnabledFor(level) and any(not isinstance(h, logging.NullHandler) for h in logger.handlers):
+            logger.log(level, remove_values(str(msg), getattr(self.module, 'no_log_values', set())))
 
     def _configure_azure_logging(self):
         '''
         Configure the ``azure.azcollection`` named logger for this module invocation.
 
-        Effective level derives from (highest priority first):
-          1. ``AZURE_LOG_LEVEL`` env var
-          2. ``log_mode: debug`` module argument
-          3. Ansible verbosity (-vvv+ -> DEBUG, -v/-vv -> INFO, else WARNING)
-        When ``log_mode: file`` is set with ``log_path``, an additional rotating
-        DEBUG-level file handler (mode 0o600, 10 MB x 5 backups) is attached.
+        Only ``log_mode: file`` with ``log_path`` writes anything: an append-only
+        DEBUG-level file (mode 0o600). Any other log_mode value keeps the
+        historical behavior of writing no log.
         '''
         logger = logging.getLogger(AZCOLLECTION_LOGGER_NAME)
         for h in list(logger.handlers):
@@ -617,26 +682,9 @@ class AzureRMModuleBase(object):
                 except Exception:
                     pass
 
-        log_mode = self.module.params.get('log_mode') or 'normal'
+        log_to_file = self.module.params.get('log_mode') == 'file' and self.module.params.get('log_path')
         log_path = self.module.params.get('log_path')
-        verbosity = getattr(self.module, '_verbosity', 0) or 0
-        env_level = (os.environ.get('AZURE_LOG_LEVEL') or '').upper()
-
-        if env_level in ('DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL'):
-            level = getattr(logging, env_level)
-        elif log_mode == 'debug' or verbosity >= 3:
-            level = logging.DEBUG
-        elif verbosity >= 1:
-            level = logging.INFO
-        else:
-            level = logging.WARNING
-
-        # File logging always wants DEBUG regardless of console verbosity; the
-        # logger's own gate would otherwise drop records before the file handler.
-        if log_mode == 'file' and log_path:
-            logger.setLevel(logging.DEBUG)
-        else:
-            logger.setLevel(level)
+        logger.setLevel(logging.DEBUG if log_to_file else logging.WARNING)
         logger.propagate = False
 
         formatter = logging.Formatter(
@@ -645,20 +693,24 @@ class AzureRMModuleBase(object):
         )
         correlation_filter = _AzcollectionCorrelationFilter(self.correlation_id)
 
-        if log_mode == 'file' and log_path:
+        if log_to_file:
             try:
-                file_handler = SecureRotatingFileHandler(
-                    expanduser(log_path), maxBytes=10 * 1024 * 1024, backupCount=5,
-                )
+                file_handler = SecureFileHandler(expanduser(log_path))
                 file_handler.setLevel(logging.DEBUG)
                 file_handler.setFormatter(formatter)
                 file_handler.addFilter(correlation_filter)
+                if getattr(self.module, 'no_log', False):
+                    file_handler.addFilter(_AzcollectionIdsOnlyFilter())
                 file_handler._azcollection_managed = True
                 logger.addHandler(file_handler)
             except (OSError, PermissionError) as exc:
                 self.module.warn("Unable to open azcollection log file '{0}': {1}".format(log_path, str(exc)))
 
-        logger.info('module invocation correlation_id=%s', self.correlation_id)
+        # No file handler: Python would print WARNING records to module stderr; NullHandler discards them.
+        if not logger.handlers:
+            logger.addHandler(logging.NullHandler())
+
+        logger.info('module invocation correlation_id=%s', self.correlation_id, extra=dict(azcollection_ids_only=True))
 
     def deprecate(self, msg, version=None, collection_name='azure.azcollection'):
         self.module.deprecate(msg, version, collection_name=collection_name)
@@ -667,7 +719,7 @@ class AzureRMModuleBase(object):
         if pretty_print:
             msg = json.dumps(msg, indent=4, sort_keys=True)
         self.module.debug(msg)
-        logging.getLogger(AZCOLLECTION_LOGGER_NAME).debug(msg)
+        self._log_masked(logging.DEBUG, msg)
 
     def validate_tags(self, tags):
         '''
@@ -2255,6 +2307,11 @@ class AzureRMAuth(object):
         return next(cloud for cloud in _knownClouds if cloud.endpoints.resource_manager.lower().rstrip('/') == metadata_endpoint.lower().rstrip('/'))
 
     def log(self, msg, pretty_print=False):
-        if pretty_print:
-            msg = json.dumps(msg, indent=4, sort_keys=True)
-        logging.getLogger(AZCOLLECTION_LOGGER_NAME + '.auth').debug(msg)
+        pass
+        # Use only during module development
+        # if self.debug:
+        #     log_file = open('azure_rm.log', 'a')
+        #     if pretty_print:
+        #         log_file.write(json.dumps(msg, indent=4, sort_keys=True))
+        #     else:
+        #         log_file.write(msg + u'\n')

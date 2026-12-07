@@ -448,9 +448,9 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
 
         # Validate account name
         if not re.match(r'^[a-zA-Z0-9][a-zA-Z0-9_.-]*$', self.name):
-            self.module.fail_json(msg="Account name must start with alphanumeric and contain only alphanumeric, hyphens, underscores, and dots")
+            self.fail(msg="Account name must start with alphanumeric and contain only alphanumeric, hyphens, underscores, and dots")
         if len(self.name) < 2 or len(self.name) > 64:
-            self.module.fail_json(msg="Account name must be between 2 and 64 characters")
+            self.fail(msg="Account name must be between 2 and 64 characters")
 
         # Get existing account
         account = self.get_account()
@@ -504,13 +504,13 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
 
         # Check immutable properties
         if account['location'].lower() != params['location'].lower():
-            self.module.fail_json(msg="Cannot change location of existing account")
+            self.fail(msg="Cannot change location of existing account")
 
         # Check SKU
         if account['sku']['name'] != params['sku']['name']:
             # Only allow F0 -> S0 upgrade
             if not (account['sku']['name'] == 'F0' and params['sku']['name'] == 'S0'):
-                self.module.fail_json(msg="Cannot change SKU from {0} to {1}".format(account['sku']['name'], params['sku']['name']))
+                self.fail(msg="Cannot change SKU from {0} to {1}".format(account['sku']['name'], params['sku']['name']))
             changed = True
 
         # Check tags
@@ -573,7 +573,7 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
             params['location'] = self.location
 
             if not self.kind:
-                self.module.fail_json(msg="kind must be specified when creating")
+                self.fail(msg="kind must be specified when creating")
             params['kind'] = self.kind
             update_tags, params['tags'] = self.update_tags(None)
             params['sku'] = {'name': self.sku or 'F0'}
@@ -629,7 +629,7 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
             account_obj = self.get_poller_result(poller)
             return account_obj.as_dict()
         except Exception as exc:
-            self.module.fail_json(msg="Failed to create Cognitive Services account: {0}".format(str(exc)))
+            self.fail(msg="Failed to create Cognitive Services account: {0}".format(str(exc)))
 
     def update_account(self, params):
         """Update existing Cognitive Services account"""
@@ -644,7 +644,7 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
             account_obj = self.get_poller_result(poller)
             return account_obj.as_dict()
         except Exception as exc:
-            self.module.fail_json(msg="Failed to update Cognitive Services account: {0}".format(str(exc)))
+            self.fail(msg="Failed to update Cognitive Services account: {0}".format(str(exc)))
 
     def delete_account(self, location):
         """Delete Cognitive Services account"""
@@ -657,7 +657,7 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
             )
             self.get_poller_result(poller)
         except Exception as exc:
-            self.module.fail_json(msg="Failed to delete Cognitive Services account: {0}".format(str(exc)))
+            self.fail(msg="Failed to delete Cognitive Services account: {0}".format(str(exc)))
         if self.purge:
             try:
                 poller = self.cognitive_services_management_client.deleted_accounts.begin_purge(
@@ -667,7 +667,7 @@ class AzureRMCognitiveServicesAccount(AzureRMModuleBaseExt):
                 )
                 self.get_poller_result(poller)
             except Exception as exc:
-                self.module.fail_json(msg="Failed to purge Cognitive Services account: {0}".format(str(exc)))
+                self.fail(msg="Failed to purge Cognitive Services account: {0}".format(str(exc)))
 
 
 def main():
