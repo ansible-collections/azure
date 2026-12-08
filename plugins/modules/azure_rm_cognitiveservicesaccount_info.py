@@ -224,7 +224,7 @@ class AzureRMCognitiveServicesAccountInfo(AzureRMModuleBase):
 
         # Validate parameters
         if self.name and not self.resource_group:
-            self.module.fail_json(msg="Parameter error: resource_group required when filtering by name")
+            self.fail(msg="Parameter error: resource_group required when filtering by name")
 
         # Query accounts based on parameters
         if self.name:
@@ -272,7 +272,7 @@ class AzureRMCognitiveServicesAccountInfo(AzureRMModuleBase):
                                                               account_obj.name)
                 results.append(account_dict)
         except Exception as exc:
-            self.module.fail_json(msg='Error listing accounts: {0}'.format(str(exc)))
+            self.fail(msg='Error listing accounts: {0}'.format(str(exc)))
         return results
 
     def list_all(self):
@@ -292,7 +292,7 @@ class AzureRMCognitiveServicesAccountInfo(AzureRMModuleBase):
                                                               account_obj.name)
                 results.append(account_dict)
         except Exception as exc:
-            self.module.fail_json(msg='Error listing accounts: {0}'.format(str(exc)))
+            self.fail(msg='Error listing accounts: {0}'.format(str(exc)))
         return results
 
     def get_keys(self, resource_group, account_name):
@@ -307,7 +307,7 @@ class AzureRMCognitiveServicesAccountInfo(AzureRMModuleBase):
                 'key2': keys_obj.key2
             }
         except Exception as exc:
-            self.module.fail_json(msg='Error retrieving keys: {0}'.format(str(exc)))
+            self.fail(msg='Error retrieving keys: {0}'.format(str(exc)))
 
 
 def main():

@@ -212,11 +212,11 @@ class AzureRMCognitiveServicesDeployment(AzureRMModuleBaseExt):
         if self.state == 'present':
             if not existing:
                 if not self.model:
-                    self.module.fail_json(
+                    self.fail(
                         msg="model is required to create deployment '{0}'; "
                             "it does not exist yet".format(self.name))
                 if self.sku is not None and self.sku.get('name') is None:
-                    self.module.fail_json(
+                    self.fail(
                         msg="sku.name is required when creating deployment '{0}'".format(self.name))
                 params = self.build_deployment_parameters()
                 if self.tags:
@@ -275,7 +275,7 @@ class AzureRMCognitiveServicesDeployment(AzureRMModuleBaseExt):
             desired = self.model.get(attr)
             current = existing_model.get(attr)
             if desired is not None and current is not None and desired != current:
-                self.module.fail_json(
+                self.fail(
                     msg="Cannot change model {0} of an existing deployment '{1}' "
                         "(existing={2}, requested={3})".format(attr, self.name, current, desired))
 
@@ -395,7 +395,7 @@ class AzureRMCognitiveServicesDeployment(AzureRMModuleBaseExt):
             obj = self.get_poller_result(poller)
             return obj.as_dict()
         except Exception as exc:
-            self.module.fail_json(msg="Failed to create/update deployment {0}: {1}".format(self.name, str(exc)))
+            self.fail(msg="Failed to create/update deployment {0}: {1}".format(self.name, str(exc)))
 
     def delete_deployment(self):
         """Delete the deployment."""
@@ -408,7 +408,7 @@ class AzureRMCognitiveServicesDeployment(AzureRMModuleBaseExt):
             )
             self.get_poller_result(poller)
         except Exception as exc:
-            self.module.fail_json(msg="Failed to delete deployment {0}: {1}".format(self.name, str(exc)))
+            self.fail(msg="Failed to delete deployment {0}: {1}".format(self.name, str(exc)))
 
 
 def main():

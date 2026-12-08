@@ -160,7 +160,7 @@ class AzureRMDataCollectionRulesInfo(AzureRMModuleBase):
                 self.log("Could not find subscription id")
                 return []
             else:
-                raise Exception(ex)
+                self.fail("Error getting data collection rule {0}: {1}".format(self.name, str(ex)))
         if data_collection_rule:
             result = [self.serialize_obj(data_collection_rule, AZURE_OBJECT_CLASS)]
 
@@ -194,7 +194,7 @@ class AzureRMDataCollectionRulesInfo(AzureRMModuleBase):
                 if ex.error.code == 'InvalidSubscriptionId':
                     self.log("Could not find subscription id")
                 else:
-                    raise Exception(ex)
+                    self.fail("Error listing data collection rules: {0}".format(str(ex)))
 
         return result
 
