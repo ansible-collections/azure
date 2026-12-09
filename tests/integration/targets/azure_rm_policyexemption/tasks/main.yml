@@ -105,6 +105,37 @@
           - policy_exemption_updated is changed
           - policy_exemption_updated.policy_exemption.exemption_category == 'Waiver'
 
+    - name: Clear the policy exemption expiration date
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Waiver
+        expires_on: ""
+        display_name: Exempt until migration
+        description: The resource group is being migrated
+      register: policy_exemption_cleared
+
+    - name: Assert the expiration date was cleared
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_cleared is changed
+          - policy_exemption_cleared.policy_exemption.expires_on is not defined
+
+    - name: Repeat the expiration date clear
+      azure.azcollection.azure_rm_policyexemption:
+        name: "{{ policy_exemption_name }}"
+        policy_assignment_id: "{{ policy_assignment_id }}"
+        exemption_category: Waiver
+        expires_on: ""
+        display_name: Exempt until migration
+        description: The resource group is being migrated
+      register: policy_exemption_cleared_again
+
+    - name: Assert the expiration date clear is idempotent
+      ansible.builtin.assert:
+        that:
+          - policy_exemption_cleared_again is not changed
+
     - name: Read the policy exemption through its info module
       azure.azcollection.azure_rm_policyexemption_info:
         name: "{{ policy_exemption_name }}"

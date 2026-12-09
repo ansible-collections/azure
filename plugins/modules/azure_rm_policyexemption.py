@@ -36,7 +36,8 @@ options:
     expires_on:
         description:
             - The expiration date of the exemption, for example C(2027-12-31).
-            - Omit to keep the stored expiration date; an exemption without one never expires.
+            - Omit to keep the stored expiration date; an empty string clears it.
+            - An exemption without an expiration date never expires.
         type: str
     display_name:
         description:
@@ -227,8 +228,7 @@ class AzureRMPolicyExemption(AzureRMModuleBase):
         resource = models.PolicyExemption(
             policy_assignment_id=self.policy_assignment_id,
             exemption_category=self.exemption_category,
-            expires_on=self._parse_expires_on() if self.expires_on is not None
-            else (existing.expires_on if existing is not None else None),
+            expires_on=self._expires_on(existing),
             display_name=self.display_name or self.name,
             description=self.description if self.description is not None
             else (existing.description if existing is not None else None),
@@ -245,12 +245,28 @@ class AzureRMPolicyExemption(AzureRMModuleBase):
             resource.assignment_scope_validation = existing.assignment_scope_validation
         return resource
 
+    def _expires_on(self, existing):
+        """Resolve the desired expiration date.
+
+        An omitted value keeps the stored date, an empty string clears it,
+        and any other value is parsed as a date.
+        """
+        if self.expires_on is None:
+            return existing.expires_on if existing is not None else None
+        if self.expires_on == '':
+            return None
+        return self._parse_expires_on()
+
     def _parse_expires_on(self):
         """Parse the task's expiration date into an aware UTC datetime."""
         try:
             parsed = datetime.fromisoformat(self.expires_on.replace('Z', '+00:00'))
         except ValueError:
-            parsed = datetime.strptime(self.expires_on, '%Y-%m-%d')
+            try:
+                parsed = datetime.strptime(self.expires_on, '%Y-%m-%d')
+            except ValueError:
+                self.fail("expires_on must be a date in YYYY-MM-DD or full ISO format, "
+                          "for example 2027-12-31 or 2027-12-31T23:59:59Z, got '{0}'".format(self.expires_on))
         if parsed.tzinfo is None:
             parsed = parsed.replace(tzinfo=timezone.utc)
         return parsed

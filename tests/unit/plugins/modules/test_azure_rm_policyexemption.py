@@ -133,8 +133,24 @@ def test_mitigated_exemption_without_expiration_is_allowed():
 
 def test_invalid_expiration_date_is_rejected():
     obj, client = module()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match='expires_on must be a date'):
         obj.exec_module(**params(expires_on='not-a-date'))
+    client.policy_exemptions.create_or_update.assert_not_called()
+
+
+def test_empty_string_clears_the_expiration_date():
+    obj, client = module(existing_exemption())
+    result = obj.exec_module(**params(expires_on=''))
+    assert result['changed']
+    body = client.policy_exemptions.create_or_update.call_args.kwargs['parameters']
+    assert body.expires_on is None
+
+
+def test_empty_string_is_idempotent_once_cleared():
+    existing = existing_exemption()
+    existing.expires_on = None
+    obj, client = module(existing)
+    assert not obj.exec_module(**params(expires_on=''))['changed']
     client.policy_exemptions.create_or_update.assert_not_called()
 
 
