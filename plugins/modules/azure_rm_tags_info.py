@@ -94,7 +94,7 @@ tag_details:
         values:
             description:
                 - The list of tag values.
-                - This return value has been deprecated and will be removed in a release after 2027-05-01.
+                - This return value has been deprecated and will be removed in version 5.0.0.
                   Use C(tag_values) instead.
             returned: always
             type: complex
@@ -186,7 +186,7 @@ class AzureRMTagsInfo(AzureRMModuleBase):
             self.results['tag_details'] = self.list_all()
             self.module.deprecate(
                 "The 'values' return key in 'tag_details' is deprecated. Use 'tag_values' instead.",
-                date="2027-05-01",
+                version="5.0.0",
                 collection_name="azure.azcollection",
             )
 

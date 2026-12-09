@@ -16,6 +16,19 @@ DOCUMENTATION = r'''
             description: The timeout to use when polling for batched requests
             default: 5
             type: int
+        use_reserved_hostvars:
+            description:
+                - Whether to set the C(name) and C(tags) host variables, which use names that Ansible reserves and
+                  therefore trigger a reserved variable name warning.
+                - Set to V(false) to stop setting them as host variables. Use C(resource_name) and C(resource_tags)
+                  instead, which are always set. C(name) and C(tags) remain available to O(exclude_host_filters),
+                  O(include_host_filters), O(hostvar_expressions), O(conditional_groups), O(keyed_groups) and
+                  O(hostnames).
+                - Setting the C(name) and C(tags) host variables is deprecated and will be removed in version 5.0.0.
+                  This option will also be removed in version 5.0.0.
+            type: bool
+            default: true
+            version_added: '4.4.0'
     extends_documentation_fragment:
       - azure.azcollection.azure
       - azure.azcollection.azure_rm
@@ -75,12 +88,14 @@ DOCUMENTATION = r'''
 EXAMPLES = '''
 # Host variables available for every host (VM, VMSS instance, Azure Stack HCI VM and Azure Arc machine):
 # id: the host's Azure resource ID, eg /subscriptions/00000000-0000-0000-1111-1111aaaabb/resourceGroups/my_rg/providers/Microsoft.Compute/virtualMachines/my_vm
-# name: the host's resource name, eg 'myvm'
+# name: the host's resource name, eg 'myvm'; deprecated as a host variable, use resource_name (see use_reserved_hostvars)
+# resource_name: the host's resource name, eg 'myvm'
 # location: the host's Azure location, eg 'westus', 'eastus'
 # resource_group: the host's resource group name in lowercase, eg 'my_rg'
 # resource_type: the host's resource type, eg: 'Microsoft.Compute/virtualMachines', 'Microsoft.Compute/virtualMachineScaleSets/virtualMachines',
 # 'microsoft.azurestackhci/virtualmachineinstances', 'Microsoft.HybridCompute/machines'
-# tags: dictionary of the host's defined tag values
+# tags: dictionary of the host's defined tag values; deprecated as a host variable, use resource_tags (see use_reserved_hostvars)
+# resource_tags: dictionary of the host's defined tag values
 # powerstate: the host's current power state, eg: 'running', 'stopped', 'deallocated'
 # provisioning_state: the host's current provisioning state, eg: 'succeeded'
 # vmid: the host's internal SMBIOS ID, eg: '36bca69d-c365-4584-8c06-a62f4a1dc5d2'; null when Azure does not report it,
@@ -136,6 +151,10 @@ plugin: azure.azcollection.azure_rm
 # forces this plugin to use a CLI auth session instead of the automatic auth source selection (eg, prevents the
 # presence of 'ANSIBLE_AZURE_RM_X' environment variables from overriding CLI auth)
 auth_source: cli
+
+# stops setting the 'name' and 'tags' host variables, whose names Ansible reserves; playbooks use 'resource_name' and
+# 'resource_tags' instead, while filters, groups and hostvar_expressions below can still refer to 'name' and 'tags'
+use_reserved_hostvars: false
 
 # fetches VMs from an explicit list of resource groups instead of default all (- '*')
 include_vm_resource_groups:
@@ -516,6 +535,12 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
 
         constructable_hostnames = self.get_option('hostnames')
 
+        use_reserved_hostvars = self.get_option('use_reserved_hostvars')
+        if use_reserved_hostvars and results:
+            self.display.deprecated("The 'name' and 'tags' host variables are deprecated because Ansible reserves these names. "
+                                    "Use 'resource_name' and 'resource_tags' instead, and set 'use_reserved_hostvars' to false.",
+                                    version='5.0.0', collection_name='azure.azcollection')
+
         for h in results:
             hostvars = h.get("hostvars")
             # FUTURE: track hostnames to warn if a hostname is repeated (can happen for legacy and for composed inventory_hostname)
@@ -537,6 +562,8 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
                                             next(chain(hostvars['public_ipv4_address'], hostvars['private_ipv4_addresses']), None))
                 for k, v in hostvars.items():
                     # FUTURE: configurable hostvar prefix? Makes docs harder...
+                    if not use_reserved_hostvars and k in ('name', 'tags'):
+                        continue
                     self.inventory.set_variable(inventory_hostname, k, v)
 
                 # constructable delegation
@@ -880,6 +907,7 @@ class ArcHost(object):
             id=self._arc_model['id'],
             location=self._arc_model['location'],
             name=self._arc_model['name'],
+            resource_name=self._arc_model['name'],
             default_inventory_hostname=self.default_inventory_hostname,
             powerstate=self._powerstate,
             status=self._status,
@@ -891,6 +919,7 @@ class ArcHost(object):
                 version=properties.get('osVersion', 'unknown'),
             ),
             tags=self._arc_model.get('tags', {}),
+            resource_tags=self._arc_model.get('tags', {}),
             resource_type=self._arc_model.get('type', "unknown"),
             resource_group=parse_resource_id(self._arc_model['id']).get('resource_group').lower(),
         )
@@ -1009,6 +1038,9 @@ class AzureHost(object):
         else:
             computer_name = self._vm_model['properties'].get('osProfile', {}).get('computerName')
 
+        name = self._archcivm['name'] if self._archcivm else self._vm_model['name']
+        tags = self._archcivm.get('tags', {}) if self._archcivm else self._vm_model.get('tags', {})
+
         new_hostvars = dict(
             network_interface=[],
             network_interface_properties=[],
@@ -1023,12 +1055,14 @@ class AzureHost(object):
             subnet=[],
             id=self._vm_model['id'],
             location=self._archcivm['location'] if self._archcivm else self._vm_model['location'],
-            name=self._archcivm['name'] if self._archcivm else self._vm_model['name'],
+            name=name,
+            resource_name=name,
             computer_name=computer_name,
             availability_zone=av_zone,
             powerstate=self._powerstate,
             provisioning_state=self._vm_model['properties']['provisioningState'].lower(),
-            tags=self._archcivm.get('tags', {}) if self._archcivm else self._vm_model.get('tags', {}),
+            tags=tags,
+            resource_tags=tags,
             resource_type=self._vm_model.get('type', "unknown"),
             vmid=self._vm_model['properties'].get('vmId'),
             os_profile=dict(

@@ -12,6 +12,14 @@
         that:
           - vm_name_2 in hostvars
 
+    - name: Test reserved host variables are replaced when use_reserved_hostvars is false
+      ansible.builtin.assert:
+        that:
+          - hostvars[vm_name_2].resource_name == vm_name_2
+          - hostvars[vm_name_2].resource_tags['Deployment-Method'] == 'Ansible'
+          - hostvars[vm_name_2]['name'] is not defined
+          - hostvars[vm_name_2]['tags'] is not defined
+
     - name: Test vm_name_2 details are still fetched after early filtering
       ansible.builtin.assert:
         that:

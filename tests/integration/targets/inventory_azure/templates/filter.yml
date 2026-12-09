@@ -12,3 +12,4 @@ exclude_host_filters:
 # fail_on_template_errors should be enabled for debugging and possibly all times.
 fail_on_template_errors: True
 plain_host_names: true
+use_reserved_hostvars: false

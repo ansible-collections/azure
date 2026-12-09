@@ -220,8 +220,8 @@ keyvaults:
                         keys:
                             description:
                                 - Permissions to keys.
-                                - This return value has been deprecated and will be removed in a
-                                  release after 2027-05-01. Use C(key_permissions) instead.
+                                - This return value has been deprecated and will be removed in version 5.0.0.
+                                  Use C(key_permissions) instead.
                             type: list
                             returned: always
                             sample:
@@ -355,7 +355,7 @@ class AzureRMKeyVaultInfo(AzureRMModuleBase):
 
         self.module.deprecate(
             "The 'keys' return key in 'permissions' is deprecated. Use 'key_permissions' instead.",
-            date="2027-05-01",
+            version="5.0.0",
             collection_name="azure.azcollection",
         )
 

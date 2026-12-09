@@ -21,6 +21,20 @@ DOCUMENTATION = r'''
         - Be aware that currently Azure Resource Graph may not be consistent with the actual state of your
           resources.  It can take up to 30 minutes for updates to propagate.  This applies both for resources
           to appear and to dissapear.
+    options:
+        use_reserved_hostvars:
+            description:
+                - Whether to set host variables named C(name) or C(tags), which use names that Ansible reserves and
+                  therefore trigger a reserved variable name warning.
+                - Set to V(false) to stop setting them as host variables. Use C(resource_tags) instead, which is always
+                  set to the host's tags, and C(resource_name), which is set to the C(name) column when O(graph_query)
+                  projects one. C(name) and C(tags) remain available to O(compose), O(groups), O(keyed_groups) and
+                  O(hostnames).
+                - Setting the C(name) and C(tags) host variables is deprecated and will be removed in version 5.0.0.
+                  This option will also be removed in version 5.0.0.
+            type: bool
+            default: true
+            version_added: '4.4.0'
 '''
 
 EXAMPLES = '''
@@ -184,6 +198,12 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
         constructable_config_keyed_groups = self.get_option('keyed_groups')
         constructable_hostnames = self.get_option('hostnames')
 
+        use_reserved_hostvars = self.get_option('use_reserved_hostvars')
+        if use_reserved_hostvars and results:
+            self.display.deprecated("The 'name' and 'tags' host variables are deprecated because Ansible reserves these names. "
+                                    "Use 'resource_name' and 'resource_tags' instead, and set 'use_reserved_hostvars' to false.",
+                                    version='5.0.0', collection_name='azure.azcollection')
+
         for h in results:
             hostvars = h.get("hostvars")
             inventory_hostname = self._get_hostname(h,
@@ -192,6 +212,8 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
             self.inventory.add_host(inventory_hostname)
 
             for k, v in hostvars.items():
+                if not use_reserved_hostvars and k in ('name', 'tags'):
+                    continue
                 self.inventory.set_variable(inventory_hostname, k, v)
 
             # constructable delegation
@@ -306,6 +328,9 @@ class InventoryModule(BaseInventoryPlugin, Constructable, Cacheable):
             tags = row.pop('tags') or {}
             # Update row with updated tags
             row.update({'tags': tags})
+            row.setdefault('resource_tags', tags)
+            if 'name' in row:
+                row.setdefault('resource_name', row['name'])
             results.append(dict(default_inventory_hostname=row.get('inventory_hostname'),
                                 hostvars=row))
 

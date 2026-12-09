@@ -188,8 +188,8 @@ available_skus:
                     description:
                         - The value of restrictions. If the restriction type is set to location.
                           This would be different locations where the SKU is restricted.
-                        - This return value has been deprecated and will be removed in a release after
-                          2027-05-01. Use C(restriction_values) instead.
+                        - This return value has been deprecated and will be removed in version 5.0.0.
+                          Use C(restriction_values) instead.
                     type: list
                     returned: always
                     sample: ["eastus"]
@@ -286,7 +286,7 @@ class AzureRMVmskuInfo(AzureRMModuleBase):
         self.results['count'] = len(available_skus)
         self.module.deprecate(
             "The 'values' return key in 'restrictions' is deprecated. Use 'restriction_values' instead.",
-            date="2027-05-01",
+            version="5.0.0",
             collection_name="azure.azcollection",
         )
         return self.results

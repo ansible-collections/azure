@@ -151,8 +151,8 @@ automation_accounts:
         keys:
             description:
                 - Resource keys.
-                - This return value has been deprecated and will be removed in a release after
-                  2027-05-01. Use C(account_keys) instead.
+                - This return value has been deprecated and will be removed in version 5.0.0.
+                  Use C(account_keys) instead.
             type: complex
             returned: when I(list_keys=True)
             contains:
@@ -314,7 +314,7 @@ class AzureRMAutomationAccountInfo(AzureRMModuleBase):
         if self.list_keys:
             self.module.deprecate(
                 "The 'keys' return key is deprecated. Use 'account_keys' instead.",
-                date="2027-05-01",
+                version="5.0.0",
                 collection_name="azure.azcollection",
             )
 

@@ -113,8 +113,8 @@ search:
         keys:
             description:
                 - Admin and query keys for Azure Cognitive Search Service.
-                - This return value has been deprecated and will be removed in a release after
-                  2027-05-01. Use C(search_keys) instead.
+                - This return value has been deprecated and will be removed in version 5.0.0.
+                  Use C(search_keys) instead.
             type: dict
             contains:
                 admin_primary:
@@ -232,7 +232,7 @@ class AzureRMSearchInfo(AzureRMModuleBase):
         if self.show_keys:
             self.module.deprecate(
                 "The 'keys' return key is deprecated. Use 'search_keys' instead.",
-                date="2027-05-01",
+                version="5.0.0",
                 collection_name="azure.azcollection",
             )
 

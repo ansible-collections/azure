@@ -137,8 +137,8 @@ sas_keys:
 keys:
     description:
         - Key dict of the SAS policy.
-        - This return value has been deprecated and will be removed in a release after
-          2027-05-01. Use C(sas_keys) instead.
+        - This return value has been deprecated and will be removed in version 5.0.0.
+          Use C(sas_keys) instead.
     returned: Successed
     type: complex
     contains:
@@ -268,7 +268,7 @@ class AzureRMServiceBusSASPolicy(AzureRMModuleBase):
             self.results['keys'] = self.results['sas_keys']
             self.module.deprecate(
                 "The 'keys' return key is deprecated. Use 'sas_keys' instead.",
-                date="2027-05-01",
+                version="5.0.0",
                 collection_name="azure.azcollection",
             )
         elif policy:

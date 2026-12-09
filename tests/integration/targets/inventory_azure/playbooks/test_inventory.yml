@@ -18,3 +18,6 @@
           - hostvars[vm_name].os_name is defined
           - hostvars[vm_name].os_version is defined
           - hostvars[vm_name].computer_name is defined
+          - hostvars[vm_name].name == vm_name
+          - hostvars[vm_name].resource_name == vm_name
+          - hostvars[vm_name].tags == hostvars[vm_name].resource_tags

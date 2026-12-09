@@ -1,11 +1,14 @@
 ---
 plugin: azure.azcollection.azure_kql
 
+use_reserved_hostvars: false
+
 graph_query: |
   Resources
       | where type =~ 'microsoft.compute/virtualmachines'
       | project vmId = tolower(tostring(id)),
                 inventory_hostname = name,
+                name,
                 tags,
                 location,
                 resourceGroup,
