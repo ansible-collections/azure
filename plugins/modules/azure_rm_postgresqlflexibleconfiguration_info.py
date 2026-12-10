@@ -108,6 +108,7 @@ settings:
 try:
     from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import AzureRMModuleBase
     from azure.core.exceptions import ResourceNotFoundError
+    from azure.core.serialization import as_attribute_dict
 except ImportError:
     # This is handled in azure_rm_common
     pass
@@ -189,7 +190,7 @@ class AzureRMPostgreSQLFlexibleConfigurationInfo(AzureRMModuleBase):
         return results
 
     def format_item(self, item):
-        d = item.as_dict()
+        d = as_attribute_dict(item, exclude_readonly=False)
         d = {
             'resource_group': self.resource_group,
             'server_name': self.server_name,

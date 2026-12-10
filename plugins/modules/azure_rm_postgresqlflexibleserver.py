@@ -627,9 +627,31 @@ try:
     from azure.mgmt.postgresqlflexibleservers import models as PostgreSQLFlexibleModels
     from azure.core.exceptions import ResourceNotFoundError
     from azure.core.polling import LROPoller
+    from azure.core.serialization import as_attribute_dict
 except ImportError:
     # This is handled in azure_rm_common
     pass
+
+
+def _build_server_model(body):
+    '''
+    Build a Server model from the module parameters.
+    The SDK sends plain dicts to Azure unchanged, so nested options must be SDK models.
+    '''
+    nested = dict(sku=PostgreSQLFlexibleModels.Sku,
+                  storage=PostgreSQLFlexibleModels.Storage,
+                  backup=PostgreSQLFlexibleModels.Backup,
+                  network=PostgreSQLFlexibleModels.Network,
+                  high_availability=PostgreSQLFlexibleModels.HighAvailability,
+                  maintenance_window=PostgreSQLFlexibleModels.MaintenanceWindow,
+                  auth_config=PostgreSQLFlexibleModels.AuthConfig,
+                  cluster=PostgreSQLFlexibleModels.Cluster)
+    params = dict()
+    for key, value in body.items():
+        if key in nested and value is not None:
+            value = nested[key](**value)
+        params[key] = value
+    return PostgreSQLFlexibleModels.Server(**params)
 
 
 sku_spec = dict(
@@ -916,7 +938,7 @@ class AzureRMPostgreSqlFlexibleServers(AzureRMModuleBaseExt):
         try:
             response = self.postgresql_flexible_client.servers.begin_create_or_update(resource_group_name=self.resource_group,
                                                                                       server_name=self.name,
-                                                                                      parameters=body)
+                                                                                      parameters=_build_server_model(body))
             if isinstance(response, LROPoller):
                 response = self.get_poller_result(response)
 
@@ -934,7 +956,7 @@ class AzureRMPostgreSqlFlexibleServers(AzureRMModuleBaseExt):
         try:
             response = self.postgresql_flexible_client.servers.begin_create_or_update(resource_group_name=self.resource_group,
                                                                                       server_name=self.name,
-                                                                                      parameters=body)
+                                                                                      parameters=_build_server_model(body))
             if isinstance(response, LROPoller):
                 response = self.get_poller_result(response)
 
@@ -1069,9 +1091,9 @@ class AzureRMPostgreSqlFlexibleServers(AzureRMModuleBaseExt):
             result['maintenance_window']['start_hour'] = item.maintenance_window.start_hour
             result['maintenance_window']['day_of_week'] = item.maintenance_window.day_of_week
         if item.identity is not None:
-            result['identity'] = item.identity.as_dict()
+            result['identity'] = as_attribute_dict(item.identity, exclude_readonly=False)
         else:
-            result['identity'] = PostgreSQLFlexibleModels.UserAssignedIdentity(type='None').as_dict()
+            result['identity'] = as_attribute_dict(PostgreSQLFlexibleModels.UserAssignedIdentity(type='None'), exclude_readonly=False)
         if item.auth_config is not None:
             result['auth_config']['active_directory_auth'] = item.auth_config.active_directory_auth
             result['auth_config']['password_auth'] = item.auth_config.password_auth
