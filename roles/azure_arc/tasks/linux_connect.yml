@@ -2,15 +2,15 @@
 - name: Use azure arc agent to connect to azure
   become: true
   ansible.builtin.command:
-    argv: "{{ ['azcmagent', 'connect', 
-                '--resource-group', azure_arc_resource_group, 
-                '--tenant-id', azure_arc_tenant_id, 
-                '--location', azure_arc_location, 
-                '--subscription-id', azure_arc_subscription_id, 
-                '--cloud', azure_arc_cloud, 
-                '--tags', azure_arc_processed_tags, 
-                '--access-token', azure_arc_access_token.access_token, 
-                '--correlation-id', azure_arc_correlation_id] 
+    argv: "{{ ['azcmagent', 'connect',
+                '--resource-group', azure_arc_resource_group,
+                '--tenant-id', azure_arc_tenant_id,
+                '--location', azure_arc_location,
+                '--subscription-id', azure_arc_subscription_id,
+                '--cloud', azure_arc_cloud,
+                '--tags', azure_arc_processed_tags,
+                '--access-token', azure_arc_access_token.access_token,
+                '--correlation-id', azure_arc_correlation_id]
               + (['--private-link-scope', azure_arc_private_link_scope] if azure_arc_private_link_scope is defined else [])
               + ['--json'] }}"
   no_log: true
