@@ -47,6 +47,11 @@ azure_arc_his_endpoint: "{{ azure_arc_his_endpoints[azure_arc_cloud] | default('
 #   hostname: proxy.company.tld
 #   port: 8080
 
+# azure_arc_private_link_scope is an optional variable
+# It is needed if you use Private Links in your environment, and need to set a Private Link Scope
+# This should be a full resource ID, example:
+# azure_arc_private_link_scope: /subscriptions/xxxx/resourceGroups/xxxx/providers/Microsoft.HybridCompute/privateLinkScopes/xxxx
+
 # azure_arc_application_id and azure_arc_client_secret are optional variables
 # They are needed if you are using a service principal
 # if you operate with a single subscription you can also set them via environment variables AZURE_CLIENT_ID and AZURE_CLIENT_SECRET

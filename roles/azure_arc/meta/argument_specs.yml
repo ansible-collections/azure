@@ -51,6 +51,9 @@ argument_specs:
         default:
           ArcSQLServerExtensionDeployment: "Disabled"
         required: false
+      azure_arc_private_link_scope:
+        description: An Azure Arc private link scope resource id .
+        required: false
       proxy:
         description:
           - Define proxy if your host needs to use a proxy to get to the Internet.
