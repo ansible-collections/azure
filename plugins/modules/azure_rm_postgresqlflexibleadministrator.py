@@ -146,6 +146,7 @@ administrator:
 
 try:
     from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import AzureRMModuleBase
+    from azure.mgmt.postgresqlflexibleservers.models import AdministratorMicrosoftEntraAdd
     from azure.core.exceptions import ResourceNotFoundError
     from azure.core.polling import LROPoller
 except ImportError:
@@ -250,7 +251,7 @@ class AzureRMPostgreSqlFlexibleAdministrator(AzureRMModuleBase):
             response = self.postgresql_flexible_client.administrators_microsoft_entra.begin_create_or_update(resource_group_name=self.resource_group,
                                                                                                              server_name=self.server_name,
                                                                                                              object_id=self.object_id,
-                                                                                                             parameters=body)
+                                                                                                             parameters=AdministratorMicrosoftEntraAdd(**body))
             if isinstance(response, LROPoller):
                 response = self.get_poller_result(response)
 

@@ -84,6 +84,7 @@ try:
     from azure.mgmt.postgresqlflexibleservers.models import ConfigurationForUpdate
     from azure.core.exceptions import ResourceNotFoundError
     from azure.core.polling import LROPoller
+    from azure.core.serialization import as_attribute_dict
 except ImportError:
     # This is handled in azure_rm_common
     pass
@@ -208,7 +209,7 @@ class AzureRMPostgreSqlFlexibleConfigurations(AzureRMModuleBase):
         except Exception as exc:
             self.log('Error attempting to create the Configuration instance.')
             self.fail("Error creating the Configuration instance: {0}".format(str(exc)))
-        return response.as_dict()
+        return as_attribute_dict(response, exclude_readonly=False)
 
     def delete_configuration(self, default_value):
         '''
@@ -250,7 +251,7 @@ class AzureRMPostgreSqlFlexibleConfigurations(AzureRMModuleBase):
         except ResourceNotFoundError as e:
             self.log('Did not find the Configuration instance. Exception: {0}'.format(e))
         if found is True:
-            return response.as_dict()
+            return as_attribute_dict(response, exclude_readonly=False)
 
         return False
 
