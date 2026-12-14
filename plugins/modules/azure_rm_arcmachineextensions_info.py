@@ -167,7 +167,7 @@ class AzureRMarcmachineextensionsInfo(AzureRMModuleBase):
                 self.log("Could not find subscription id")
                 return []
             else:
-                raise Exception(ex)
+                self.fail("Error getting arc machine extension {0}: {1}".format(self.name, str(ex)))
         if arc_machine_extension:
             result = [self.serialize_obj(arc_machine_extension, AZURE_OBJECT_CLASS)]
 
@@ -199,7 +199,7 @@ class AzureRMarcmachineextensionsInfo(AzureRMModuleBase):
                 if ex.error.code == 'InvalidSubscriptionId':
                     self.log("Could not find subscription id")
                 else:
-                    raise Exception(ex)
+                    self.fail("Error listing arc machine extensions: {0}".format(str(ex)))
 
         return result
 
