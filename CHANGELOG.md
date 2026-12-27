@@ -1,4 +1,31 @@
 # Change Log
+## v4.4.0 (2026-12-28)
+
+### NEW MODULES
+  - azure_rm_cosmosdbmongocollection: ([#2423](https://github.com/ansible-collections/azure/pull/2423))
+  - azure_rm_cosmosdbmongocollection_info: ([#2423](https://github.com/ansible-collections/azure/pull/2423))
+  - azure_rm_policyassignment: ([#2427](https://github.com/ansible-collections/azure/pull/2427))
+  - azure_rm_policyassignment_info: ([#2427](https://github.com/ansible-collections/azure/pull/2427))
+
+### FEATURE ENHANCEMENT
+  - plugins/inventory/azure_rm.py: Document permissions and hostvars for azure_rm inventory plugin ([#2360](https://github.com/ansible-collections/azure/pull/2360))
+  - .ansible-lint: Replace `.config/ansible-lint.yml` with Red Hat's certification lint file ([#2431](https://github.com/ansible-collections/azure/pull/2431))
+  - .github/workflows/certification.yml: Upgrade partner certification checker to `v7.0.0` ([#2431](https://github.com/ansible-collections/azure/pull/2431))
+  - .github/workflows/extra_ci.yml:
+    - Bump `actions/checkout` from `4` to `7` ([#2434](https://github.com/ansible-collections/azure/pull/2434))
+    - Bump `actions/setup-python` from `5` to `7` ([#2433](https://github.com/ansible-collections/azure/pull/2433))
+  - pr-pipelines.yml: Add ansible-core 2.22 to the testing matrices ([#2435](https://github.com/ansible-collections/azure/pull/2435))
+  - plugins/*: Deprecate `api_profile` option and remove the API profile table (Note: `api_profile` no longer has any effect and will be removed in `5.0.0`) ([#2425](https://github.com/ansible-collections/azure/pull/2425))
+  - roles/azure_arc: Add private link scope to Arc onboarding role ([#2401](https://github.com/ansible-collections/azure/pull/2401))
+
+### BUG FIXING
+  - galaxy.yml: Fix Automation Hub import sanity errors and add multi-Python sanity ([#2428](https://github.com/ansible-collections/azure/pull/2428))
+  - plugins/module_utils/azure_rm_databricks.py: Fix Automation Hub import sanity errors and add multi-Python sanity ([#2428](https://github.com/ansible-collections/azure/pull/2428))
+  - plugins/modules/azure_rm_networkinterface.py: Fix create no security group rules when open_ports is an empty list ([#2429](https://github.com/ansible-collections/azure/pull/2429))
+  - plugins/modules/azure_rm_virtualmachine.py: Fix create no security group rules when open_ports is an empty list ([#2429](https://github.com/ansible-collections/azure/pull/2429))
+  - plugins/module_utils/azure_rm_common.py: Fix create no security group rules when open_ports is an empty list ([#2429](https://github.com/ansible-collections/azure/pull/2429))
+
+
 ## v4.3.0 (2026-11-27)
 
 ### NEW MODULES
