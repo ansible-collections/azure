@@ -24,6 +24,8 @@
   - plugins/modules/azure_rm_networkinterface.py: Fix create no security group rules when open_ports is an empty list ([#2429](https://github.com/ansible-collections/azure/pull/2429))
   - plugins/modules/azure_rm_virtualmachine.py: Fix create no security group rules when open_ports is an empty list ([#2429](https://github.com/ansible-collections/azure/pull/2429))
   - plugins/module_utils/azure_rm_common.py: Fix create no security group rules when open_ports is an empty list ([#2429](https://github.com/ansible-collections/azure/pull/2429))
+  - plugins/modules/azure_rm_containerapp_info.py: Return real secret values when `show_secrets=true` (Note: values are no longer hidden automatically on ansible-core 2.21 and older, set `no_log: true` on the task) ([#2441](https://github.com/ansible-collections/azure/pull/2441))
+  - plugins/modules/azure_rm_containerappdaprcomponent_info.py: Return real secret values when `show_secrets=true` (Note: values are no longer hidden automatically on ansible-core 2.21 and older, set `no_log: true` on the task) ([#2441](https://github.com/ansible-collections/azure/pull/2441))
 
 
 ## v4.3.0 (2026-11-27)
