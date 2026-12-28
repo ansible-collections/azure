@@ -1,5 +1,5 @@
 # Change Log
-## v4.4.0 (2026-12-28)
+## v4.4.0 (2026-12-29)
 
 ### NEW MODULES
   - azure_rm_cosmosdbmongocollection: ([#2423](https://github.com/ansible-collections/azure/pull/2423))
