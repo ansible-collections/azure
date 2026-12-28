@@ -165,16 +165,12 @@
         name: "{{ component_name }}"
         show_secrets: true
       register: component_secrets
+      no_log: true
 
     - name: Assert secret values fetched
       ansible.builtin.assert:
         that:
-          # the value was fetched (a value string came back) and was registered
-          # with Ansible's no-log redaction pool, so the result carries the
-          # redaction placeholder rather than the clear text value
-          - component_secrets.daprcomponents[0].secrets | selectattr('name', 'equalto', 'storage-account-key') | list | length == 1
-          - component_secrets.daprcomponents[0].secrets | selectattr('name', 'equalto', 'storage-account-key') | map(attribute='value') | list | first is not none
-          - component_secrets.daprcomponents[0].secrets | selectattr('name', 'equalto', 'storage-account-key') | map(attribute='value') | list | first != 'integration-secret-value'
+          - component_secrets.daprcomponents[0].secrets | selectattr('name', 'equalto', 'storage-account-key') | map(attribute='value') | list == ['integration-secret-value']
 
     - name: List components in the environment
       azure.azcollection.azure_rm_containerappdaprcomponent_info:

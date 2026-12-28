@@ -962,6 +962,7 @@
         name: "{{ app_name }}"
         show_secrets: true
       register: app_info_secrets
+      no_log: true
 
     - name: Assert app info returns secrets
       ansible.builtin.assert:
@@ -970,6 +971,7 @@
           - app_info_secrets.container_apps[0].secrets is defined
           - app_info_secrets.container_apps[0].secrets | length == 2
           - (app_info_secrets.container_apps[0].secrets | map(attribute='name') | list | sort) == ['api-token', 'my-secret']
+          - (app_info_secrets.container_apps[0].secrets | map(attribute='value') | list | sort) == ['super-secret-value', 'token-xyz']
 
     - name: Container app info list by resource group
       azure.azcollection.azure_rm_containerapp_info:

@@ -30,6 +30,7 @@ options:
     show_secrets:
         description:
             - When C(true) and I(name) is set, call C(list_secrets) and include the secret values in the returned payload.
+            - Secret values are returned in clear text, use C(no_log) on the task when retrieving secrets.
         type: bool
         default: false
     tags:
@@ -56,6 +57,8 @@ EXAMPLES = '''
     resource_group: myResourceGroup
     name: hello
     show_secrets: true
+  register: app
+  no_log: true
 
 - name: List all container apps in a resource group
   azure.azcollection.azure_rm_containerapp_info:
@@ -77,9 +80,7 @@ container_apps:
             description:
                 - Container app secrets as returned by C(listSecrets).
                 - Only present when I(show_secrets=true) and I(name) is set.
-                - Values are added to Ansible's C(no_log_values) so they are
-                  redacted from verbose and callback logs, but returned in the
-                  module result for programmatic use.
+                - Values are returned in clear text, so use C(no_log) on the task.
             returned: when I(show_secrets=true) and I(name) is set
             type: list
             elements: dict
@@ -144,15 +145,7 @@ class AzureRMContainerAppInfo(AzureRMModuleBase):
                 continue
             entry = self._format(item)
             if self.show_secrets and self.name:
-                secrets = self._list_secrets()
-                # Register secret values with Ansible's redaction pool so they
-                # never appear in verbose (`-vvv`) or callback logs, even though
-                # they are returned in the module result for programmatic use.
-                for secret in secrets:
-                    value = secret.get('value')
-                    if value:
-                        self.module.no_log_values.add(value)
-                entry['secrets'] = secrets
+                entry['secrets'] = self._list_secrets()
             formatted.append(entry)
 
         self.results['container_apps'] = formatted
