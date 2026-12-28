@@ -36,10 +36,7 @@ options:
             - Retrieve the secret values of the requested Dapr component with
               the C(listSecrets) operation.
             - Only valid when I(name) is set.
-            - The retrieved values are registered with Ansible's redaction
-              pool, so they never appear in module results or logs - the
-              returned secret entries carry Ansible's no-log placeholder
-              instead of the clear text values.
+            - Secret values are returned in clear text, use C(no_log) on the task when retrieving secrets.
         type: bool
         default: false
 extends_documentation_fragment:
@@ -63,6 +60,7 @@ EXAMPLES = '''
     name: statestore
     show_secrets: true
   register: component
+  no_log: true
 
 - name: List all Dapr components in the environment
   azure.azcollection.azure_rm_containerappdaprcomponent_info:
@@ -142,15 +140,7 @@ class AzureRMContainerAppDaprComponentInfo(AzureRMModuleBaseExt):
         for item in items:
             entry = self._format(item)
             if self.show_secrets and self.name:
-                secrets = self._list_secrets()
-                # Register secret values with Ansible's redaction pool so they
-                # never appear in verbose (`-vvv`) or callback logs, even though
-                # they are returned in the module result for programmatic use.
-                for secret in secrets:
-                    value = secret.get('value')
-                    if value:
-                        self.module.no_log_values.add(value)
-                entry['secrets'] = secrets
+                entry['secrets'] = self._list_secrets()
             formatted.append(entry)
 
         self.results['daprcomponents'] = formatted
