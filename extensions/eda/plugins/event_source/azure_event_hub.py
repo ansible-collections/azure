@@ -257,7 +257,7 @@ class AzureHubConsumer:
                         timeout=self.feedback_timeout,
                     )
                     await partition_context.update_checkpoint(event)
-                except asyncio.TimeoutError:
+                except asyncio.TimeoutError:  # noqa: UP041
                     logger.exception("Timed out waiting for feedback")
                     raise
             else:
