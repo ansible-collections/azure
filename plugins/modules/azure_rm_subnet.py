@@ -122,44 +122,12 @@ options:
                 required: True
             serviceName:
                 description:
-                    - The type of the endpoint service.
+                    - The name of the Azure service to delegate the subnet to.
+                    - For example, C(Microsoft.Web/serverFarms) or C(Microsoft.PowerPlatform/enterprisePolicies).
+                    - Azure validates the value, and the available services depend on the region.
+                    - Run C(az network vnet subnet list-available-delegations --location eastus) to list the services available in a region.
                 required: True
                 type: str
-                choices:
-                    - Microsoft.ContainerService/managedClusters
-                    - Microsoft.Web/serverFarms
-                    - Microsoft.ContainerInstance/containerGroups
-                    - Microsoft.Netapp/volumes
-                    - Microsoft.HardwareSecurityModules/dedicatedHSMs
-                    - Microsoft.ServiceFabricMesh/networks
-                    - Microsoft.Logic/integrationServiceEnvironments
-                    - Microsoft.Batch/batchAccounts
-                    - Microsoft.Sql/managedInstances
-                    - Microsoft.Web/hostingEnvironments
-                    - Microsoft.BareMetal/CrayServers
-                    - Microsoft.BareMetal/MonitoringServers
-                    - Microsoft.Databricks/workspaces
-                    - Microsoft.BareMetal/AzureHostedService
-                    - Microsoft.BareMetal/AzureVMware
-                    - Microsoft.BareMetal/AzureHPC
-                    - Microsoft.BareMetal/AzurePaymentHSM
-                    - Microsoft.StreamAnalytics/streamingJobs
-                    - Microsoft.DBforPostgreSQL/serversv2
-                    - Microsoft.AzureCosmosDB/clusters
-                    - Microsoft.MachineLearningServices/workspaces
-                    - Microsoft.DBforPostgreSQL/singleServers
-                    - Microsoft.DBforPostgreSQL/flexibleServers
-                    - Microsoft.DBforMySQL/serversv2
-                    - Microsoft.DBforMySQL/flexibleServers
-                    - Microsoft.ApiManagement/service
-                    - Microsoft.Synapse/workspaces
-                    - Microsoft.PowerPlatform/vnetaccesslinks
-                    - Microsoft.Network/dnsResolvers
-                    - Microsoft.Network/managedResolvers
-                    - Microsoft.Kusto/clusters
-                    - Microsoft.App/environments
-                    - Microsoft.Network/applicationGateways
-                    - Microsoft.ServiceNetworking/trafficControllers
             actions:
                 description:
                     - A list of actions.
@@ -398,20 +366,7 @@ delegations_spec = dict(
     ),
     serviceName=dict(
         type='str',
-        required=True,
-        choices=['Microsoft.Web/serverFarms', 'Microsoft.ContainerInstance/containerGroups', 'Microsoft.Netapp/volumes',
-                 'Microsoft.HardwareSecurityModules/dedicatedHSMs', 'Microsoft.ServiceFabricMesh/networks',
-                 'Microsoft.Logic/integrationServiceEnvironments', 'Microsoft.Batch/batchAccounts', 'Microsoft.Sql/managedInstances',
-                 'Microsoft.Web/hostingEnvironments', 'Microsoft.BareMetal/CrayServers', 'Microsoft.BareMetal/MonitoringServers',
-                 'Microsoft.Databricks/workspaces', 'Microsoft.BareMetal/AzureHostedService', 'Microsoft.BareMetal/AzureVMware',
-                 'Microsoft.BareMetal/AzureHPC', 'Microsoft.BareMetal/AzurePaymentHSM', 'Microsoft.StreamAnalytics/streamingJobs',
-                 'Microsoft.DBforPostgreSQL/serversv2', 'Microsoft.AzureCosmosDB/clusters', 'Microsoft.MachineLearningServices/workspaces',
-                 'Microsoft.DBforPostgreSQL/singleServers', 'Microsoft.DBforPostgreSQL/flexibleServers', 'Microsoft.DBforMySQL/serversv2',
-                 'Microsoft.DBforMySQL/flexibleServers', 'Microsoft.ApiManagement/service', 'Microsoft.Synapse/workspaces',
-                 'Microsoft.PowerPlatform/vnetaccesslinks', 'Microsoft.Network/dnsResolvers', 'Microsoft.Network/managedResolvers',
-                 'Microsoft.Kusto/clusters', 'Microsoft.ContainerService/managedClusters', 'Microsoft.App/environments',
-                 'Microsoft.Network/applicationGateways',
-                 'Microsoft.ServiceNetworking/trafficControllers']
+        required=True
     ),
     actions=dict(
         type='list',
@@ -637,14 +592,14 @@ class AzureRMSubnet(AzureRMModuleBase):
                         name = item['name']
                         serviceName = item['serviceName']
                         actions = item.get('actions') or []
-                        oldde[name] = {'name': name, 'serviceName': serviceName, 'actions': actions.sort()}
+                        oldde[name] = {'name': name, 'serviceName': serviceName.lower(), 'actions': actions.sort()}
                     newde = {}
                     if 'delegations' in results:
                         for item in results['delegations']:
                             name = item['name']
                             serviceName = item['serviceName']
                             actions = item.get('actions') or []
-                            newde[name] = {'name': name, 'serviceName': serviceName, 'actions': actions.sort()}
+                            newde[name] = {'name': name, 'serviceName': serviceName.lower(), 'actions': actions.sort()}
                     if newde != oldde:
                         changed = True
                         results['delegations'] = self.delegations

@@ -301,6 +301,36 @@
       ansible.builtin.assert:
         that: output is not changed
 
+    - name: Update the subnet with Power Platform delegation
+      azure.azcollection.azure_rm_subnet:
+        name: foobar01
+        virtual_network_name: My_Virtual_Network
+        resource_group: "{{ resource_group }}-sub01"
+        delegations:
+          - name: 'Microsoft.PowerPlatform/enterprisePolicies'
+            serviceName: 'Microsoft.PowerPlatform/enterprisePolicies'
+      register: output
+
+    - name: Assert the subnet updated with Power Platform delegation
+      ansible.builtin.assert:
+        that:
+          - output is changed
+          - output.state.delegations[0].serviceName == 'Microsoft.PowerPlatform/enterprisePolicies'
+
+    - name: The subnet with Power Platform delegation should be idempotent regardless of serviceName casing
+      azure.azcollection.azure_rm_subnet:
+        name: foobar01
+        virtual_network_name: My_Virtual_Network
+        resource_group: "{{ resource_group }}-sub01"
+        delegations:
+          - name: 'Microsoft.PowerPlatform/enterprisePolicies'
+            serviceName: 'microsoft.powerplatform/enterprisepolicies'
+      register: output
+
+    - name: Assert idempotent
+      ansible.builtin.assert:
+        that: output is not changed
+
     - name: Get subnet facts
       azure.azcollection.azure_rm_subnet_info:
         name: foobar01
