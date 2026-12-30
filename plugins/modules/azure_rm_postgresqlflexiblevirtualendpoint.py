@@ -137,6 +137,7 @@ virtual_endpoint:
 
 try:
     from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import AzureRMModuleBase
+    from azure.mgmt.postgresqlflexibleservers.models import VirtualEndpoint
     from azure.core.exceptions import ResourceNotFoundError
     from azure.core.polling import LROPoller
 except ImportError:
@@ -238,7 +239,7 @@ class AzureRMPostgreSqlFlexibleVirtualEndpoint(AzureRMModuleBase):
             response = self.postgresql_flexible_client.virtual_endpoints.begin_create(resource_group_name=self.resource_group,
                                                                                       server_name=self.server_name,
                                                                                       virtual_endpoint_name=self.virtual_endpoint_name,
-                                                                                      parameters=body)
+                                                                                      parameters=VirtualEndpoint(**body))
             if isinstance(response, LROPoller):
                 response = self.get_poller_result(response)
 

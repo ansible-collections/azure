@@ -325,6 +325,7 @@ try:
     from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import AzureRMModuleBase
     import azure.mgmt.postgresqlflexibleservers.models as PostgreSQLFlexibleModels
     from azure.core.exceptions import ResourceNotFoundError
+    from azure.core.serialization import as_attribute_dict
 except ImportError:
     # This is handled in azure_rm_common
     pass
@@ -464,9 +465,9 @@ class AzureRMPostgreSqlFlexibleServersInfo(AzureRMModuleBase):
             result['maintenance_window']['start_hour'] = item.maintenance_window.start_hour
             result['maintenance_window']['day_of_week'] = item.maintenance_window.day_of_week
         if item.identity is not None:
-            result['identity'] = item.identity.as_dict()
+            result['identity'] = as_attribute_dict(item.identity, exclude_readonly=False)
         else:
-            result['identity'] = PostgreSQLFlexibleModels.UserAssignedIdentity(type='None').as_dict()
+            result['identity'] = as_attribute_dict(PostgreSQLFlexibleModels.UserAssignedIdentity(type='None'), exclude_readonly=False)
         if item.auth_config:
             result['auth_config']['active_directory_auth'] = item.auth_config.active_directory_auth
             result['auth_config']['password_auth'] = item.auth_config.password_auth

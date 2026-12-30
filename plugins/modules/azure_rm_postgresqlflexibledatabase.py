@@ -116,6 +116,7 @@ database:
 
 try:
     from ansible_collections.azure.azcollection.plugins.module_utils.azure_rm_common import AzureRMModuleBase
+    from azure.mgmt.postgresqlflexibleservers.models import Database
     from azure.core.exceptions import ResourceNotFoundError
     from azure.core.polling import LROPoller
 except ImportError:
@@ -222,7 +223,7 @@ class AzureRMPostgreSqlFlexibleDatabases(AzureRMModuleBase):
             response = self.postgresql_flexible_client.databases.begin_create(resource_group_name=self.resource_group,
                                                                               server_name=self.server_name,
                                                                               database_name=self.name,
-                                                                              parameters=body)
+                                                                              parameters=Database(**body))
             if isinstance(response, LROPoller):
                 response = self.get_poller_result(response)
 
