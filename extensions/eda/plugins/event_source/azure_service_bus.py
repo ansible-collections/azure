@@ -169,7 +169,7 @@ async def receive_events(
                             timeout=feedback_timeout,
                         )
                         await receiver.complete_message(msg)
-                    except asyncio.TimeoutError:
+                    except asyncio.TimeoutError:  # noqa: UP041
                         logger.exception("Timed out waiting for feedback")
                         raise
                 else:
