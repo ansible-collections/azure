@@ -305,7 +305,7 @@ class AzureRMKeyVaultSecretInfo(AzureRMModuleBase):
             if response:
                 response = secretbundle_to_dict(response)
                 if self.has_tags(response['tags'], self.tags):
-                    self.log("Response : {0}".format(response))
+                    self.log("Response : {0}".format(dict((k, v) for k, v in response.items() if k != 'secret')))
                     results = response
 
         except ResourceNotFoundError as ec:

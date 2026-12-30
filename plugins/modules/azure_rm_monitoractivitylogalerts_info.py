@@ -210,7 +210,7 @@ class AzureRMactivitylogalertsInfo(AzureRMModuleBase):
                 self.log("Could not find subscription id")
                 return []
             else:
-                raise Exception(ex)
+                self.fail("Error getting activity log alert {0}: {1}".format(self.name, str(ex)))
         if activity_log_alert:
             result = [self.serialize_obj(activity_log_alert, AZURE_OBJECT_CLASS)]
 
@@ -244,7 +244,7 @@ class AzureRMactivitylogalertsInfo(AzureRMModuleBase):
                 if ex.error.code == 'InvalidSubscriptionId':
                     self.log("Could not find subscription id")
                 else:
-                    raise Exception(ex)
+                    self.fail("Error listing activity log alerts: {0}".format(str(ex)))
 
         return result
 

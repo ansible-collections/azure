@@ -184,7 +184,7 @@ class AzureRMscheduledqueryrulesInfo(AzureRMModuleBase):
                 self.log("Could not find subscription id")
                 return []
             else:
-                raise Exception(ex)
+                self.fail("Error getting scheduled query rule {0}: {1}".format(self.name, str(ex)))
         if scheduled_query_rule:
             result = [self.serialize_obj(scheduled_query_rule, AZURE_OBJECT_CLASS)]
 
@@ -218,7 +218,7 @@ class AzureRMscheduledqueryrulesInfo(AzureRMModuleBase):
                 if ex.error.code == 'InvalidSubscriptionId':
                     self.log("Could not find subscription id")
                 else:
-                    raise Exception(ex)
+                    self.fail("Error listing scheduled query rules: {0}".format(str(ex)))
 
         return result
 

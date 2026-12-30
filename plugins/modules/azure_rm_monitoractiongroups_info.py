@@ -164,7 +164,7 @@ class AzureRMactiongroupsInfo(AzureRMModuleBase):
                 self.log("Could not find subscription id")
                 return []
             else:
-                raise Exception(ex)
+                self.fail("Error getting action group {0}: {1}".format(self.name, str(ex)))
         if action_group:
             result = [self.serialize_obj(action_group, AZURE_OBJECT_CLASS)]
 
@@ -198,7 +198,7 @@ class AzureRMactiongroupsInfo(AzureRMModuleBase):
                 if ex.error.code == 'InvalidSubscriptionId':
                     self.log("Could not find subscription id")
                 else:
-                    raise Exception(ex)
+                    self.fail("Error listing action groups: {0}".format(str(ex)))
 
         return result
 
